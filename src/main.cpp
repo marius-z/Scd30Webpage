@@ -10,7 +10,7 @@
 
 #include "../../secrets.h"
 
-#define DEBUG
+// #define DEBUG
 
 int freeRam() {
   char stackTop;
@@ -161,10 +161,9 @@ void loopScd30() {
 
 // Web Server
 
-String createHttpResponse(const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 String createBodyGetData();
 String createBodyGetCurrent();
-void sendHttpResponse(WiFiClient& client, const String& response);
+void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendRootResponse(WiFiClient& client);
 void sendFaviconResponse(WiFiClient& client);
 
@@ -192,7 +191,7 @@ void loopWebServer() {
             requestLine = currentLine;
             Serial.println(requestLine.c_str());
             hasRequestLine = true;
-            break;
+            break; // Only Request line is needed, rest of the headers are ignored
           }
 
           currentLine = "";
@@ -213,43 +212,26 @@ void loopWebServer() {
         path = requestLine.substring(firstSpace + 1, secondSpace);
       }
 
-      String response = String();
       if (method == "GET") {
         if (path == "/") {
           sendRootResponse(client);
         } else if (path == "/favicon.ico") {
           sendFaviconResponse(client);
         } else if (path == "/data") {
-          response = createHttpResponse("HTTP/1.1 200 OK", "application/json", createBodyGetData());
+          sendHttpResponse(client, "HTTP/1.1 200 OK", "application/json", createBodyGetData());
         } else if (path == "/current") {
-          response = createHttpResponse("HTTP/1.1 200 OK", "application/json", createBodyGetCurrent());
+          sendHttpResponse(client, "HTTP/1.1 200 OK", "application/json", createBodyGetCurrent());
         } else {
-          response = createHttpResponse("HTTP/1.1 404 Not Found", "text/plain", "Not found");
+          sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
         }
       } else {
-        response = createHttpResponse("HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
-      }
-      if (response.length() > 0) {
-        sendHttpResponse(client, response);
+        sendHttpResponse(client, "HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
       }
     }
 
     delay(1);
     client.stop();
   }
-}
-
-String createHttpResponse(const String& statusLine, const String& contentType, const String& body, const String& extraHeaders) {
-  String response = String();
-  response += statusLine + "\r\n";
-  response += "Content-Type: " + contentType + "\r\n";
-  response += "Connection: close\r\n";
-  if (extraHeaders.length() > 0) {
-    response += extraHeaders;
-  }
-  response += "\r\n";
-  response += body;
-  return response;
 }
 
 String createBodyGetData() {
@@ -267,20 +249,25 @@ String createBodyGetCurrent() {
   return "{\"wifiRssi\":" + String(WiFi.RSSI()) + ",\"freeRam\":" + String(freeRam()) + ",\"co2\":" + String(lastCo2) + ",\"temperature\":" + String(lastTemperature) + ",\"humidity\":" + String(lastHumidity) + "}";
 }
 
-void sendHttpResponse(WiFiClient& client, const String& response) {
-  for(uint i = 0; i < response.length(); i++) {
-    client.write(response[i]);
+void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders) {
+  String response = String();
+  response += statusLine + "\r\n";
+  response += "Content-Type: " + contentType + "\r\n";
+  response += "Connection: close\r\n";
+  if (extraHeaders.length() > 0) {
+    response += extraHeaders;
   }
+  response += "\r\n";
+  response += body;
+  client.print(response);
 }
 
 void sendRootResponse(WiFiClient& client) {
-  client.print(index_html_header);
-  client.write("\r\n");
+  client.println(index_html_header);
   client.write(index_html_gz, index_html_gz_len);
 }
 
 void sendFaviconResponse(WiFiClient& client) {
-  client.print(favicon_ico_header);
-  client.write("\r\n");
+  client.println(favicon_ico_header);
   client.write(favicon_ico_gz, favicon_ico_gz_len);
 }
