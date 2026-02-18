@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "index.html.generated.h"
+#include "favicon.ico.generated.h"
 
 #include "../../secrets.h"
 
@@ -165,6 +166,7 @@ String createBodyGetData();
 String createBodyGetCurrent();
 void sendHttpResponse(WiFiClient& client, const String& response);
 void sendRootResponse(WiFiClient& client);
+void sendFaviconResponse(WiFiClient& client);
 
 void loopWebServer() {
   WiFiClient client = server.available();
@@ -215,6 +217,8 @@ void loopWebServer() {
       if (method == "GET") {
         if (path == "/") {
           sendRootResponse(client);
+        } else if (path == "/favicon.ico") {
+          sendFaviconResponse(client);
         } else if (path == "/data") {
           response = createHttpResponse("HTTP/1.1 200 OK", "application/json", createBodyGetData());
         } else if (path == "/current") {
@@ -273,4 +277,10 @@ void sendRootResponse(WiFiClient& client) {
   client.print(index_html_header);
   client.write("\r\n");
   client.write(index_html_gz, index_html_gz_len);
+}
+
+void sendFaviconResponse(WiFiClient& client) {
+  client.print(favicon_ico_header);
+  client.write("\r\n");
+  client.write(favicon_ico_gz, favicon_ico_gz_len);
 }

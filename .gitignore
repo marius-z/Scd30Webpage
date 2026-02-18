@@ -1,3 +1,4 @@
 .pio
-.vscode/*
-include/index.html.generated.h
+.vscode
+
+*.generated.h
