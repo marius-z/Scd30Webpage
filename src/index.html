@@ -1,0 +1,197 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<meta http-equiv='content-type' content='text/html; charset=ascii' />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+    :root {
+        color-scheme: light dark;
+        --bg: #BBB;
+        --text: #222;
+        --surface: #BBB;
+        --surface-2: #AAA;
+        --border: #999;
+        --chart-line: #222;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg: #111;
+            --text: #EEE;
+            --surface: #222;
+            --surface-2: #444;
+            --border: #333;
+            --chart-line: #8EF;
+        }
+    }
+
+    body {
+        font-family: Arial, sans-serif;
+        margin: 16px;
+        color: var(--text);
+        background: var(--bg);
+    }
+
+    table {
+        min-width: 300px;
+        width: min(100%, 640px);
+    }
+
+    tr:not(:first-child) {
+        border-top: 1px solid var(--border);
+    }
+
+    td {
+        padding: 8px 12px;
+    }
+
+    td:first-child {
+        font-weight: 600;
+        background: var(--surface-2);
+    }
+
+    #table {
+        display: inline-block;
+        vertical-align: top;
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        box-sizing: border-box;
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    #chart {
+        display: inline-block;
+        vertical-align: top;
+        padding: 8px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        box-sizing: border-box;
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    #chart svg {
+        color: var(--chart-line);
+        max-width: 100%;
+        height: auto;
+    }
+
+    #errorText {
+        display: inline-block;
+        vertical-align: top;
+        padding: 8px;
+        font-weight: 600;
+        color: #f00;
+        white-space: pre-wrap;
+    }
+
+    @media (max-width: 700px) {
+        body {
+            margin: 8px;
+        }
+    }
+</style>
+</head>
+<body>
+    <div id="table">
+        <table><tbody>
+        <tr><td>CO2 (ppm)</td><td></td></tr>
+        <tr><td>CO2 old (ppm)</td><td></td></tr>
+        <tr><td>CO2 older (ppm)</td><td></td></tr>
+        <tr><td>Temperature (°C)</td><td></td></tr>
+        <tr><td>Humidity (%)</td><td></td></tr>
+        <tr><td>Signal strength (dBm)</td><td></td></tr>
+        <tr><td>Free RAM (B)</td><td></td></tr>
+        </tbody></table>
+    </div>
+
+
+    <div id="chart"></div>
+
+    <div id="errorText"></div>
+
+    <script>
+        async function update() {
+            let data = await updateData();
+            if (data === null) {
+                return;
+            }
+            updateTable(data);
+            updateChart(data);
+        }
+
+        async function updateData() {
+            const errorText = document.getElementById('errorText');
+            const abort = new AbortController();
+            const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
+
+            try {
+                const response = await fetch('/data', { signal: abort.signal });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                errorText.textContent = '';
+                return data;
+            } catch (error) {
+                if (error) {
+                    if(error.name === 'AbortError') {
+                        errorText.textContent = 'Update timeout.';
+                    }
+                    else {
+                        errorText.textContent = 'Update failed. ' + error;
+                    }
+                } else {
+                    errorText.textContent = 'Update failed.';
+                }
+                console.error('Error fetching data:', error);
+                return null;
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        function updateTable(data) {
+            const co2Cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
+            co2Cells[0].textContent = data.co2Values ? data.co2Values[data.co2Values.length - 1] : 'N/A';
+            co2Cells[1].textContent = data.co2Values ? data.co2Values[Math.floor(data.co2Values.length / 2)] : 'N/A';
+            co2Cells[2].textContent = data.co2Values ? data.co2Values[0] : 'N/A';
+            co2Cells[3].textContent = data.temperature !== undefined ? data.temperature.toFixed(1) : 'N/A';
+            co2Cells[4].textContent = data.humidity !== undefined ? data.humidity.toFixed(1) : 'N/A';
+            co2Cells[5].textContent = data.wifiRssi !== undefined ? data.wifiRssi : 'N/A';
+            co2Cells[6].textContent = data.freeRam !== undefined ? data.freeRam : 'N/A';
+        }
+        
+        function updateChart(data) {
+            const chart = document.getElementById('chart');
+            if (!data.co2Values || data.co2Values.length === 0) {
+                chart.innerHTML = '';
+                return;
+            }
+
+            const width = 640;
+            const height = 240;
+            const min = Math.min(...data.co2Values);
+            const max = Math.max(...data.co2Values);
+            const range = max - min || 1;
+            const stepX = data.co2Values.length > 1 ? width / (data.co2Values.length - 1) : 0;
+
+            const points = data.co2Values
+                .map((value, index) => {
+                    const x = index * stepX;
+                    const y = height - ((value - min) / range) * height;
+                    return `${x},${y}`;
+                })
+                .join(' ');
+
+            chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points}" /></svg>`;
+        }
+
+        setInterval(update, 60 * 1000);
+        update();
+    </script>
+</body>
+</html>
