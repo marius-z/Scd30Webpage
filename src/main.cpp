@@ -11,6 +11,18 @@
 #include "../../secrets.h"
 
 // #define DEBUG
+#define DBG_PRINT_ENABLED
+
+#ifdef DEBUG
+  #define DBG_PRINT_ENABLED
+#endif
+#ifdef DBG_PRINT_ENABLED
+  #define DBG_PRINT(...) Serial.print(__VA_ARGS__)
+  #define DBG_PRINTLN(...) Serial.println(__VA_ARGS__)
+#else
+  #define DBG_PRINT(...)
+  #define DBG_PRINTLN(...)
+#endif
 
 int freeRam() {
   char stackTop;
@@ -20,8 +32,6 @@ int freeRam() {
 const ulong DEBUG_INTERVAL = 5 * 1000;
 const ulong SCD30_INTERVAL = 60 * 1000;
 const size_t CO2_CACHE_SIZE = 300; // ~ 300 bytes RAM (usage takes more)
-
-SCD30 scd30;
 
 char ssid[] = WIFI_SSID;
 char pass[] = WIFI_PASS;
@@ -34,6 +44,7 @@ uint co2Values[CO2_CACHE_SIZE];
 uint co2Index = 0;
 
 WiFiServer server(80);
+SCD30 scd30;
 
 /// Setup
 
@@ -49,10 +60,10 @@ void setup() {
   pinMode(A5, INPUT_PULLUP);
   while (digitalRead(A4) == LOW || digitalRead(A5) == LOW)
   {
-    Serial.print(F("A4:"));
-    Serial.print(digitalRead(A4));
-    Serial.print(F(" A5:"));
-    Serial.println(digitalRead(A5));
+    DBG_PRINT(F("A4:"));
+    DBG_PRINT(digitalRead(A4));
+    DBG_PRINT(F(" A5:"));
+    DBG_PRINTLN(digitalRead(A5));
     delay(1000);
   }
   pinMode(A4, INPUT);
@@ -70,15 +81,15 @@ void setup() {
 bool setupWifi() {
   if (WiFi.status() == WL_NO_SHIELD) {
     while (true) {
-      Serial.println(F("WiFi shield not present."));
+      DBG_PRINTLN(F("WiFi shield not present."));
       delay(1000);
     }
   }
 
   int wifiStatus = WL_IDLE_STATUS;
   while (wifiStatus != WL_CONNECTED) {
-    Serial.print(F("WiFi connecting to SSID: "));
-    Serial.print(ssid);
+    DBG_PRINT(F("WiFi connecting to SSID: "));
+    DBG_PRINT(ssid);
     wifiStatus = WiFi.begin(ssid, pass); //init connection
 
     for (int i = 0; i < 50; i++) { //wait for connection
@@ -88,33 +99,33 @@ bool setupWifi() {
       delay(100);
       wifiStatus = WiFi.status();
       if(i%10 == 0) {
-        Serial.print(".");
+        DBG_PRINT(".");
       }
     }
-    Serial.println();
+    DBG_PRINTLN();
   }
 
   if (wifiStatus == WL_CONNECTED)
   {
-      Serial.print(F("Wifi connected. Local IP: "));
-      Serial.println(WiFi.localIP().toString());
+      DBG_PRINT(F("Wifi connected. Local IP: "));
+      DBG_PRINTLN(WiFi.localIP().toString());
   }
   else
   {
-      Serial.println(F("Wifi connection failed."));
+      DBG_PRINTLN(F("Wifi connection failed."));
   }
   return wifiStatus == WL_CONNECTED;
 }
 
 bool setupScd30() {
-    Serial.print(F("Setup SCD30 - "));
+    DBG_PRINT(F("Setup SCD30 - "));
     if (!scd30.begin(Wire, false))
     {
-        Serial.println(F("Sensor not detected."));
+        DBG_PRINTLN(F("Sensor not detected."));
         return false;
     }
-    Serial.print(F("Connected. Auto calibration: ")); 
-    Serial.println(scd30.getAutoSelfCalibration() ? F("true") : F("false"));
+    DBG_PRINT(F("Connected. Auto calibration: "));
+    DBG_PRINTLN(scd30.getAutoSelfCalibration() ? F("true") : F("false"));
     return true;
 }
 
@@ -129,20 +140,20 @@ void loop() {
   unsigned long tNow = millis();
   if (tNow - lastDebug > DEBUG_INTERVAL) {
     lastDebug = tNow;
-    Serial.print(F("Wifi:  LocalIP="));
-    Serial.print(WiFi.localIP().toString());
-    Serial.print(F(", RSSI="));
-    Serial.print(WiFi.RSSI());
-    Serial.println(F(" dBm"));
-    Serial.print(F("SCD30: CO2="));
-    Serial.print(lastCo2);
-    Serial.print(F(" ppm, Temperature="));
-    Serial.print(lastTemperature);
-    Serial.print(F(" °C, Humidity="));
-    Serial.print(lastHumidity);
-    Serial.println(F(" %"));
-    Serial.print(F("RAM:   "));
-    Serial.println(freeRam());
+    DBG_PRINT(F("Wifi:  LocalIP="));
+    DBG_PRINT(WiFi.localIP().toString());
+    DBG_PRINT(F(", RSSI="));
+    DBG_PRINT(WiFi.RSSI());
+    DBG_PRINTLN(F(" dBm"));
+    DBG_PRINT(F("SCD30: CO2="));
+    DBG_PRINT(lastCo2);
+    DBG_PRINT(F(" ppm, Temperature="));
+    DBG_PRINT(lastTemperature);
+    DBG_PRINT(F(" °C, Humidity="));
+    DBG_PRINT(lastHumidity);
+    DBG_PRINTLN(F(" %"));
+    DBG_PRINT(F("RAM:   "));
+    DBG_PRINTLN(freeRam());
   }
 }
 
@@ -189,7 +200,7 @@ void loopWebServer() {
 
           if (!hasRequestLine) {
             requestLine = currentLine;
-            Serial.println(requestLine.c_str());
+            DBG_PRINTLN(requestLine.c_str());
             hasRequestLine = true;
             break; // Only Request line is needed, rest of the headers are ignored
           }
