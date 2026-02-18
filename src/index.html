@@ -113,19 +113,14 @@
     <div id="errorText"></div>
 
     <script>
-        async function update() {
-            let data = await updateData();
-            if (data === null) {
-                return;
-            }
-            updateTable(data);
-            updateChart(data);
-        }
+        const UPDATE_INTERVAL = 30 * 1000;
+        const MAX_CO2_VALUES = 400;
+        const co2Values = [];
 
-        async function updateData() {
+        async function initial() {
             const errorText = document.getElementById('errorText');
             const abort = new AbortController();
-            const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
+            const timeoutId = setTimeout(() => abort.abort(), 20 * 1000);
 
             try {
                 const response = await fetch('/data', { signal: abort.signal });
@@ -134,8 +129,9 @@
                 }
 
                 const data = await response.json();
-                errorText.textContent = '';
-                return data;
+                co2Values.push(...(data.co2Values || []).slice(-MAX_CO2_VALUES));
+                updateTable(data);
+                updateChart(data);
             } catch (error) {
                 if (error) {
                     if(error.name === 'AbortError') {
@@ -154,32 +150,82 @@
             }
         }
 
+        async function update() {
+            let data = await updateData();
+            if (data === null) {
+                return;
+            }
+            updateTable(data);
+            updateChart(data);
+        }
+
+        async function updateData() {
+            const errorText = document.getElementById('errorText');
+            const abort = new AbortController();
+            const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
+
+            try {
+                const response = await fetch('/current', { signal: abort.signal });
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                if (typeof data.co2 === 'number' && Number.isFinite(data.co2)) {
+                    co2Values.push(data.co2);
+                    if (co2Values.length > MAX_CO2_VALUES) {
+                        co2Values.shift();
+                    }
+                }
+
+                errorText.textContent = '';
+                return data;
+            }
+            catch (error) {
+                if (error) {
+                    if(error.name === 'AbortError') {
+                        errorText.textContent = 'Update timeout.';
+                    }
+                    else {
+                        errorText.textContent = 'Update failed. ' + error;
+                    }
+                } else {
+                    errorText.textContent = 'Update failed.';
+                }
+                console.error('Error fetching data:', error);
+                return null;
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
         function updateTable(data) {
-            const co2Cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
-            co2Cells[0].textContent = data.co2Values ? data.co2Values[data.co2Values.length - 1] : 'N/A';
-            co2Cells[1].textContent = data.co2Values ? data.co2Values[Math.floor(data.co2Values.length / 2)] : 'N/A';
-            co2Cells[2].textContent = data.co2Values ? data.co2Values[0] : 'N/A';
-            co2Cells[3].textContent = data.temperature !== undefined ? data.temperature.toFixed(1) : 'N/A';
-            co2Cells[4].textContent = data.humidity !== undefined ? data.humidity.toFixed(1) : 'N/A';
-            co2Cells[5].textContent = data.wifiRssi !== undefined ? data.wifiRssi : 'N/A';
-            co2Cells[6].textContent = data.freeRam !== undefined ? data.freeRam : 'N/A';
+            const cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
+            const hasCo2Values = Array.isArray(co2Values) && co2Values.length > 0;
+            cells[0].textContent = hasCo2Values ? co2Values[co2Values.length - 1] : 'N/A';
+            cells[1].textContent = hasCo2Values ? co2Values[Math.floor(co2Values.length / 2)] : 'N/A';
+            cells[2].textContent = hasCo2Values ? co2Values[0] : 'N/A';
+            cells[3].textContent = data.temperature !== undefined ? data.temperature.toFixed(1) : 'N/A';
+            cells[4].textContent = data.humidity !== undefined ? data.humidity.toFixed(1) : 'N/A';
+            cells[5].textContent = data.wifiRssi !== undefined ? data.wifiRssi : 'N/A';
+            cells[6].textContent = data.freeRam !== undefined ? data.freeRam : 'N/A';
         }
         
         function updateChart(data) {
             const chart = document.getElementById('chart');
-            if (!data.co2Values || data.co2Values.length === 0) {
+            if (!co2Values || co2Values.length === 0) {
                 chart.innerHTML = '';
                 return;
             }
 
             const width = 640;
             const height = 240;
-            const min = Math.min(...data.co2Values);
-            const max = Math.max(...data.co2Values);
+            const min = Math.min(...co2Values);
+            const max = Math.max(...co2Values);
             const range = max - min || 1;
-            const stepX = data.co2Values.length > 1 ? width / (data.co2Values.length - 1) : 0;
+            const stepX = co2Values.length > 1 ? width / (co2Values.length - 1) : 0;
 
-            const points = data.co2Values
+            const points = co2Values
                 .map((value, index) => {
                     const x = index * stepX;
                     const y = height - ((value - min) / range) * height;
@@ -190,8 +236,10 @@
             chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points}" /></svg>`;
         }
 
-        setInterval(update, 60 * 1000);
-        update();
+        document.addEventListener('DOMContentLoaded', async () => {
+            await initial();
+            setInterval(update, UPDATE_INTERVAL);
+        });
     </script>
 </body>
 </html>
