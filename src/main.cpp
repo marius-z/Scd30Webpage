@@ -257,9 +257,8 @@ void sendHttpResponse(WiFiClient& client, const String& statusLine, const String
   if (extraHeaders.length() > 0) {
     response += extraHeaders;
   }
-  response += "\r\n";
-  response += body;
-  client.print(response);
+  client.println(response);
+  client.print(body);
 }
 
 void sendRootResponse(WiFiClient& client) {
