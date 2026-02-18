@@ -107,14 +107,13 @@
         </tbody></table>
     </div>
 
-
     <div id="chart"></div>
 
     <div id="errorText"></div>
 
     <script>
-        const UPDATE_INTERVAL = 30 * 1000;
-        const MAX_CO2_VALUES = 400;
+        const UPDATE_INTERVAL = 60 * 1000;
+        const MAX_CO2_VALUES = 300;
         const co2Values = [];
 
         async function initial() {
@@ -132,7 +131,8 @@
                 co2Values.push(...(data.co2Values || []).slice(-MAX_CO2_VALUES));
                 updateTable(data);
                 updateChart(data);
-            } catch (error) {
+            }
+            catch (error) {
                 if (error) {
                     if(error.name === 'AbortError') {
                         errorText.textContent = 'Update timeout.';
@@ -219,21 +219,55 @@
             }
 
             const width = 640;
-            const height = 240;
-            const min = Math.min(...co2Values);
-            const max = Math.max(...co2Values);
-            const range = max - min || 1;
-            const stepX = co2Values.length > 1 ? width / (co2Values.length - 1) : 0;
+            const height = 250;
+            const plotTop = 8;
+            const plotBottom = height - 30;
+            const plotHeight = plotBottom - plotTop;
+            const axisY = plotBottom;
+            const labelY = height - 6;
+            const plotLeft = 44;
+            const plotRight = width - 24;
+            const plotWidth = plotRight - plotLeft;
+            const dataMin = Math.min(...co2Values.filter(x=> x > 0));
+            const dataMax = Math.max(...co2Values);
+            const yMin = Math.floor(dataMin / 100) * 100;
+            const yMax = Math.ceil(dataMax / 100) * 100;
+            const yRange = yMax - yMin;
+            const stepX = co2Values.length > 1 ? plotWidth / (co2Values.length - 1) : 0;
 
             const points = co2Values
                 .map((value, index) => {
-                    const x = index * stepX;
-                    const y = height - ((value - min) / range) * height;
+                    const x = plotLeft + index * stepX;
+                    const clampedValue = Math.min(yMax, Math.max(yMin, value));
+                    const y = plotBottom - ((clampedValue - yMin) / yRange) * plotHeight;
                     return `${x},${y}`;
                 })
                 .join(' ');
 
-            chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${points}" /></svg>`;
+            const totalHours = (UPDATE_INTERVAL * MAX_CO2_VALUES) / (1000 * 60 * 60);
+            let hourMarks = '';
+            for (let hour = 0; hour <= totalHours; hour++) {
+                const x = plotLeft + (hour / totalHours) * plotWidth;
+                const label = hour === totalHours ? 'Now' : `${totalHours - hour}h`;
+                hourMarks += `<line x1="${x}" y1="${plotTop}" x2="${x}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.25" />`;
+                hourMarks += `<text x="${x}" y="${labelY}" text-anchor="middle" font-size="12" fill="currentColor">${label}</text>`;
+            }
+
+            const yTicks = Array.from({ length: 4 }, (_, index) => {
+                if (index === 0) return yMin;
+                if (index === 3) return yMax;
+                return Math.round((yMin + (index * yRange) / 3) / 10) * 10;
+            });
+            let yMarks = '';
+            for (const tick of yTicks) {
+                const y = plotBottom - ((tick - yMin) / yRange) * plotHeight;
+                yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
+                yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="currentColor">${tick}</text>`;
+            }
+
+            const axis = `<line x1="${plotLeft}" y1="${axisY}" x2="${plotRight}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.6" />`;
+
+            chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${hourMarks}${yMarks}${axis}<polyline fill="none" stroke="currentColor" stroke-width="2" points="${points}" /></svg>`;
         }
 
         document.addEventListener('DOMContentLoaded', async () => {

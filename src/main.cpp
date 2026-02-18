@@ -17,9 +17,9 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-const ulong DEBUG_INTERVAL = 5000;
-const ulong SCD30_INTERVAL = 15000;
-const size_t CO2_CACHE_SIZE = 200;
+const ulong DEBUG_INTERVAL = 5 * 1000;
+const ulong SCD30_INTERVAL = 60 * 1000;
+const size_t CO2_CACHE_SIZE = 300; // ~ 300 bytes RAM (usage takes more)
 
 SCD30 scd30;
 
