@@ -72,11 +72,22 @@ def generate_index_js_header(source_js: Path, destination_header: Path) -> None:
     )
 
 
+def generate_index_css_header(source_css: Path, destination_header: Path) -> None:
+    _generate_asset_header(
+        source_file=source_css,
+        destination_header=destination_header,
+        symbol_prefix="index_css",
+        content_type="text/css; charset=utf-8",
+    )
+
+
 project_dir = Path(env["PROJECT_DIR"])
 source_html = project_dir / "src" / "index.html"
 destination_header = project_dir / "include" / "index.html.generated.h"
 source_js = project_dir / "src" / "index.js"
 destination_js_header = project_dir / "include" / "index.js.generated.h"
+source_css = project_dir / "src" / "index.css"
+destination_css_header = project_dir / "include" / "index.css.generated.h"
 source_favicon = project_dir / "src" / "favicon.ico"
 destination_favicon_header = project_dir / "include" / "favicon.ico.generated.h"
 
@@ -91,6 +102,12 @@ if not source_js.exists():
 
 generate_index_js_header(source_js, destination_js_header)
 print(f"Generated gzipped web asset: {destination_js_header}")
+
+if not source_css.exists():
+    raise FileNotFoundError(f"Missing source CSS file: {source_css}")
+
+generate_index_css_header(source_css, destination_css_header)
+print(f"Generated gzipped web asset: {destination_css_header}")
 
 if source_favicon.exists():
     generate_favicon_header(source_favicon, destination_favicon_header)

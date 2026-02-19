@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include "index.html.generated.h"
+#include "index.css.generated.h"
 #include "index.js.generated.h"
 #include "favicon.ico.generated.h"
 
@@ -177,6 +178,7 @@ String createBodyGetData();
 String createBodyGetCurrent();
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendRootResponse(WiFiClient& client);
+void sendIndexCssResponse(WiFiClient& client);
 void sendIndexJsResponse(WiFiClient& client);
 void sendFaviconResponse(WiFiClient& client);
 
@@ -228,6 +230,8 @@ void loopWebServer() {
       if (method == "GET") {
         if (path == "/") {
           sendRootResponse(client);
+        } else if (path == "/index.css") {
+          sendIndexCssResponse(client);
         } else if (path == "/index.js") {
           sendIndexJsResponse(client);
         } else if (path == "/favicon.ico") {
@@ -279,6 +283,11 @@ void sendHttpResponse(WiFiClient& client, const String& statusLine, const String
 void sendRootResponse(WiFiClient& client) {
   client.println(index_html_header);
   client.write(index_html_gz, index_html_gz_len);
+}
+
+void sendIndexCssResponse(WiFiClient& client) {
+  client.println(index_css_header);
+  client.write(index_css_gz, index_css_gz_len);
 }
 
 void sendIndexJsResponse(WiFiClient& client) {

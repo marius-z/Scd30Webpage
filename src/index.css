@@ -1,0 +1,88 @@
+:root {
+    color-scheme: light dark;
+    --bg: #BBB;
+    --text: #222;
+    --surface: #BBB;
+    --surface-2: #AAA;
+    --border: #999;
+    --chart-line: #222;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #111;
+        --text: #EEE;
+        --surface: #222;
+        --surface-2: #444;
+        --border: #333;
+        --chart-line: #8EF;
+    }
+}
+
+body {
+    font-family: Arial, sans-serif;
+    margin: 16px;
+    color: var(--text);
+    background: var(--bg);
+}
+
+table {
+    min-width: 300px;
+    width: min(100%, 640px);
+}
+
+tr:not(:first-child) {
+    border-top: 1px solid var(--border);
+}
+
+td {
+    padding: 8px 12px;
+}
+
+td:first-child {
+    font-weight: 600;
+    background: var(--surface-2);
+}
+
+#table {
+    display: inline-block;
+    vertical-align: top;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-sizing: border-box;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+}
+
+#chart {
+    display: inline-block;
+    vertical-align: top;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-sizing: border-box;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+}
+
+#chart svg {
+    color: var(--chart-line);
+    max-width: 100%;
+    height: auto;
+}
+
+#errorText {
+    display: inline-block;
+    vertical-align: top;
+    padding: 8px;
+    font-weight: 600;
+    color: #E44;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 700px) {
+    body {
+        margin: 8px;
+    }
+}
