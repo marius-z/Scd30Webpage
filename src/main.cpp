@@ -84,7 +84,7 @@ bool setupWifi() {
   if (WiFi.status() == WL_NO_SHIELD) {
     while (true) {
       DBG_PRINTLN(F("WiFi shield not present."));
-      delay(1000);
+      delay(DEBUG_INTERVAL);
     }
   }
 
@@ -121,10 +121,10 @@ bool setupWifi() {
 
 bool setupScd30() {
     DBG_PRINT(F("Setup SCD30 - "));
-    if (!scd30.begin(Wire, false))
+    while (!scd30.begin(Wire, false))
     {
-        DBG_PRINTLN(F("Sensor not detected."));
-        return false;
+        DBG_PRINTLN(F("SCD30 not detected."));
+        delay(DEBUG_INTERVAL);
     }
     DBG_PRINT(F("Connected. Auto calibration: "));
     DBG_PRINTLN(scd30.getAutoSelfCalibration() ? F("true") : F("false"));
@@ -174,13 +174,10 @@ void loopScd30() {
 
 // Web Server
 
-String createBodyGetData();
-String createBodyGetCurrent();
+void sendJsonData(WiFiClient& client);
+void sendJsonCurrent(WiFiClient& client);
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
-void sendRootResponse(WiFiClient& client);
-void sendIndexCssResponse(WiFiClient& client);
-void sendIndexJsResponse(WiFiClient& client);
-void sendFaviconResponse(WiFiClient& client);
+void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength);
 
 void loopWebServer() {
   WiFiClient client = server.available();
@@ -229,17 +226,17 @@ void loopWebServer() {
 
       if (method == "GET") {
         if (path == "/") {
-          sendRootResponse(client);
+          sendGzipResponse(client, index_html_header, index_html_gz, index_html_gz_len);
         } else if (path == "/index.css") {
-          sendIndexCssResponse(client);
+          sendGzipResponse(client, index_css_header, index_css_gz, index_css_gz_len);
         } else if (path == "/index.js") {
-          sendIndexJsResponse(client);
+          sendGzipResponse(client, index_js_header, index_js_gz, index_js_gz_len);
         } else if (path == "/favicon.ico") {
-          sendFaviconResponse(client);
+          sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
         } else if (path == "/data") {
-          sendHttpResponse(client, "HTTP/1.1 200 OK", "application/json", createBodyGetData());
+          sendJsonData(client);
         } else if (path == "/current") {
-          sendHttpResponse(client, "HTTP/1.1 200 OK", "application/json", createBodyGetCurrent());
+          sendJsonCurrent(client);
         } else {
           sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
         }
@@ -253,49 +250,63 @@ void loopWebServer() {
   }
 }
 
-String createBodyGetData() {
-  String jsonData = String();
-  for (uint i = co2Index; i < co2Index + CO2_CACHE_SIZE; i++) {
-    jsonData += String(co2Values[i % CO2_CACHE_SIZE]);
-    if (i < co2Index + CO2_CACHE_SIZE - 1) {
-      jsonData += ",";
-    }
-  }
-  return "{\"wifiRssi\":"+ String(WiFi.RSSI()) +",\"freeRam\":" + String(freeRam()) + ",\"co2Values\":[" + jsonData + "], \"temperature\":" + String(lastTemperature) + ",\"humidity\":" + String(lastHumidity) + "}";
+void sendJsonHeader(WiFiClient& client) {
+  client.println(F("HTTP/1.1 200 OK"));
+  client.println(F("Content-Type: application/json"));
+  client.println(F("Connection: close"));
+  client.println();
 }
 
-String createBodyGetCurrent() {
-  return "{\"wifiRssi\":" + String(WiFi.RSSI()) + ",\"freeRam\":" + String(freeRam()) + ",\"co2\":" + String(lastCo2) + ",\"temperature\":" + String(lastTemperature) + ",\"humidity\":" + String(lastHumidity) + "}";
+void sendJsonData(WiFiClient& client) {
+  sendJsonHeader(client);
+
+  client.print(F("{\"wifiRssi\":"));
+  client.print(WiFi.RSSI());
+  client.print(F(",\"freeRam\":"));
+  client.print(freeRam());
+  client.print(F(",\"co2Values\":["));
+  for (uint i = co2Index; i < co2Index + CO2_CACHE_SIZE; i++) {
+    client.print(co2Values[i % CO2_CACHE_SIZE]);
+    if (i < co2Index + CO2_CACHE_SIZE - 1) {
+      client.print(',');
+    }
+  }
+  client.print(F("],\"temperature\":"));
+  client.print(lastTemperature);
+  client.print(F(",\"humidity\":"));
+  client.print(lastHumidity);
+  client.print('}');
+}
+
+void sendJsonCurrent(WiFiClient& client) {
+  sendJsonHeader(client);
+
+  client.print(F("{\"wifiRssi\":"));
+  client.print(WiFi.RSSI());
+  client.print(F(",\"freeRam\":"));
+  client.print(freeRam());
+  client.print(F(",\"co2\":"));
+  client.print(lastCo2);
+  client.print(F(",\"temperature\":"));
+  client.print(lastTemperature);
+  client.print(F(",\"humidity\":"));
+  client.print(lastHumidity);
+  client.print('}');
 }
 
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders) {
-  String response = String();
-  response += statusLine + "\r\n";
-  response += "Content-Type: " + contentType + "\r\n";
-  response += "Connection: close\r\n";
+  client.println(statusLine);
+  client.print(F("Content-Type: "));
+  client.println(contentType);
+  client.println(F("Connection: close"));
   if (extraHeaders.length() > 0) {
-    response += extraHeaders;
+    client.println(extraHeaders);
   }
-  client.println(response);
+  client.println();
   client.print(body);
 }
 
-void sendRootResponse(WiFiClient& client) {
-  client.println(index_html_header);
-  client.write(index_html_gz, index_html_gz_len);
-}
-
-void sendIndexCssResponse(WiFiClient& client) {
-  client.println(index_css_header);
-  client.write(index_css_gz, index_css_gz_len);
-}
-
-void sendIndexJsResponse(WiFiClient& client) {
-  client.println(index_js_header);
-  client.write(index_js_gz, index_js_gz_len);
-}
-
-void sendFaviconResponse(WiFiClient& client) {
-  client.println(favicon_ico_header);
-  client.write(favicon_ico_gz, favicon_ico_gz_len);
+void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength) {
+  client.println(header);
+  client.write(content, contentLength);
 }
