@@ -98,8 +98,8 @@
     <div id="table">
         <table><tbody>
         <tr><td>CO2 (ppm)</td><td></td></tr>
-        <tr><td>CO2 old (ppm)</td><td></td></tr>
-        <tr><td>CO2 older (ppm)</td><td></td></tr>
+        <tr><td>CO2 (ppm/10min)</td><td></td></tr>
+        <tr><td>CO2 (ppm/1h)</td><td></td></tr>
         <tr><td>Temperature (°C)</td><td></td></tr>
         <tr><td>Humidity (%)</td><td></td></tr>
         <tr><td>Signal strength (dBm)</td><td></td></tr>
@@ -202,9 +202,44 @@
         function updateTable(data) {
             const cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
             const hasCo2Values = Array.isArray(co2Values) && co2Values.length > 0;
+            const lastCo2 = hasCo2Values ? co2Values[co2Values.length - 1] : null;
+            const tenMinuteOffset = Math.round((10 * 60 * 1000) / UPDATE_INTERVAL);
+            const oneHourOffset = Math.round((60 * 60 * 1000) / UPDATE_INTERVAL);
+
+            function getCo2Delta(offset) {
+                if (!hasCo2Values || lastCo2 === null || co2Values.length <= offset) {
+                    return null;
+                }
+
+                const previous = co2Values[co2Values.length - 1 - offset];
+                if (!Number.isFinite(previous)) {
+                    return null;
+                }
+
+                return Math.round(lastCo2 - previous);
+            }
+
+            function formatCo2Delta(cell, delta) {
+                if (!Number.isFinite(delta)) {
+                    cell.style.color = 'inherit';
+                    cell.textContent = 'N/A';
+                    return;
+                }
+                if (delta > 0) {
+                    cell.style.color = '#E88';
+                    cell.textContent = `+${delta}`;
+                } else if (delta < 0) {
+                    cell.style.color = '#8E8';
+                    cell.textContent = `${delta}`;
+                } else {
+                    cell.style.color = 'inherit';
+                    cell.textContent = '0';
+                }
+            }
+
             cells[0].textContent = hasCo2Values ? co2Values[co2Values.length - 1] : 'N/A';
-            cells[1].textContent = hasCo2Values ? co2Values[Math.floor(co2Values.length / 2)] : 'N/A';
-            cells[2].textContent = hasCo2Values ? co2Values[0] : 'N/A';
+            formatCo2Delta(cells[1], getCo2Delta(tenMinuteOffset));
+            formatCo2Delta(cells[2], getCo2Delta(oneHourOffset));
             cells[3].textContent = data.temperature !== undefined ? data.temperature.toFixed(1) : 'N/A';
             cells[4].textContent = data.humidity !== undefined ? data.humidity.toFixed(1) : 'N/A';
             cells[5].textContent = data.wifiRssi !== undefined ? data.wifiRssi : 'N/A';
