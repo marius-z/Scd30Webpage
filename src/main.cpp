@@ -39,11 +39,11 @@ char ssid[] = WIFI_SSID;
 char pass[] = WIFI_PASS;
 ulong lastDebug = 0;
 ulong lastRead = 0;
-uint lastCo2 = 0;
-uint lastTemperature = 0;
-uint lastHumidity = 0;
-uint co2Values[CO2_CACHE_SIZE];
-uint co2Index = 0;
+uint16_t lastCo2 = 0;
+float lastTemperature = 0;
+float lastHumidity = 0;
+uint16_t co2Values[CO2_CACHE_SIZE];
+uint16_t co2Index = 0;
 
 WiFiServer server(80);
 SCD30 scd30;
