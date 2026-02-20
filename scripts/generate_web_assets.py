@@ -2,6 +2,7 @@ Import("env")
 
 from pathlib import Path
 import gzip
+from typing import Callable, Optional
 
 
 def _to_c_array(data: bytes) -> str:
@@ -13,12 +14,253 @@ def _to_c_array(data: bytes) -> str:
     return ",\n".join(lines)
 
 
-def generate_asset_header(input_path: Path, output_path: Path, symbol_prefix: str, content_type: str) -> None:
+def _minify_js_simple(content: bytes) -> bytes:
+    def compact_punctuation_whitespace(line: str) -> str:
+        in_single = False
+        in_double = False
+        in_template = False
+        escaped = False
+        result = []
+        compact_neighbors = set(",;:{}()[]<>!=&|?:")
+
+        index = 0
+        while index < len(line):
+            char = line[index]
+
+            if escaped:
+                result.append(char)
+                escaped = False
+                index += 1
+                continue
+
+            if char == "\\":
+                result.append(char)
+                escaped = True
+                index += 1
+                continue
+
+            if in_single:
+                result.append(char)
+                if char == "'":
+                    in_single = False
+                index += 1
+                continue
+
+            if in_double:
+                result.append(char)
+                if char == '"':
+                    in_double = False
+                index += 1
+                continue
+
+            if in_template:
+                result.append(char)
+                if char == "`":
+                    in_template = False
+                index += 1
+                continue
+
+            if char == "'":
+                result.append(char)
+                in_single = True
+                index += 1
+                continue
+
+            if char == '"':
+                result.append(char)
+                in_double = True
+                index += 1
+                continue
+
+            if char == "`":
+                result.append(char)
+                in_template = True
+                index += 1
+                continue
+
+            if char in (" ", "\t"):
+                next_index = index + 1
+                while next_index < len(line) and line[next_index] in (" ", "\t"):
+                    next_index += 1
+
+                if next_index >= len(line):
+                    index = next_index
+                    continue
+
+                previous_char = None
+                for existing in reversed(result):
+                    if existing not in (" ", "\t"):
+                        previous_char = existing
+                        break
+
+                next_char = line[next_index]
+                if previous_char in compact_neighbors or next_char in compact_neighbors:
+                    index = next_index
+                    continue
+
+                if len(result) == 0 or result[-1] != " ":
+                    result.append(" ")
+                index = next_index
+                continue
+
+            result.append(char)
+            index += 1
+
+        return "".join(result)
+
+    def strip_single_line_block_comments(line: str) -> str:
+        in_single = False
+        in_double = False
+        in_template = False
+        escaped = False
+        result = []
+        index = 0
+
+        while index < len(line):
+            char = line[index]
+
+            if escaped:
+                result.append(char)
+                escaped = False
+                index += 1
+                continue
+
+            if char == "\\":
+                result.append(char)
+                escaped = True
+                index += 1
+                continue
+
+            if in_single:
+                result.append(char)
+                if char == "'":
+                    in_single = False
+                index += 1
+                continue
+
+            if in_double:
+                result.append(char)
+                if char == '"':
+                    in_double = False
+                index += 1
+                continue
+
+            if in_template:
+                result.append(char)
+                if char == "`":
+                    in_template = False
+                index += 1
+                continue
+
+            if char == "'":
+                result.append(char)
+                in_single = True
+                index += 1
+                continue
+
+            if char == '"':
+                result.append(char)
+                in_double = True
+                index += 1
+                continue
+
+            if char == "`":
+                result.append(char)
+                in_template = True
+                index += 1
+                continue
+
+            if char == "/" and index + 1 < len(line) and line[index + 1] == "*":
+                end = line.find("*/", index + 2)
+                if end == -1:
+                    result.append(char)
+                    index += 1
+                else:
+                    index = end + 2
+                continue
+
+            result.append(char)
+            index += 1
+
+        return "".join(result)
+
+    def strip_inline_comment(line: str) -> str:
+        in_single = False
+        in_double = False
+        in_template = False
+        escaped = False
+
+        for index, char in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+
+            if char == "\\":
+                escaped = True
+                continue
+
+            if in_single:
+                if char == "'":
+                    in_single = False
+                continue
+
+            if in_double:
+                if char == '"':
+                    in_double = False
+                continue
+
+            if in_template:
+                if char == "`":
+                    in_template = False
+                continue
+
+            if char == "'":
+                in_single = True
+                continue
+
+            if char == '"':
+                in_double = True
+                continue
+
+            if char == "`":
+                in_template = True
+                continue
+
+            if char == "/" and index + 1 < len(line) and line[index + 1] == "/":
+                return line[:index].rstrip()
+
+        return line.rstrip()
+
+    text = content.decode("utf-8")
+    minified_lines = []
+    for raw_line in text.splitlines():
+        line = strip_single_line_block_comments(raw_line)
+        line = strip_inline_comment(line).strip()
+        line = compact_punctuation_whitespace(line)
+        if not line:
+            continue
+        if line.startswith("//"):
+            continue
+        if line.startswith("console.") and line.endswith(");"):
+            continue
+        minified_lines.append(line)
+    return " ".join(minified_lines).encode("utf-8")
+
+
+def generate_asset_header(
+    input_path: Path,
+    output_path: Path,
+    symbol_prefix: str,
+    content_type: str,
+    preprocessor: Optional[Callable[[bytes], bytes]] = None,
+) -> None:
 
     if not input_path.exists():
         raise FileNotFoundError(f"Missing source file: {input_path}")
 
     content = input_path.read_bytes()
+    if preprocessor is not None:
+        content = preprocessor(content)
     gzipped = gzip.compress(content, compresslevel=9)
     http_header = "\n".join([
         "HTTP/1.1 200 OK",
@@ -64,6 +306,6 @@ source_favicon = source_dir / "favicon.ico"
 output_favicon = output_dir / "favicon.ico.generated.h"
 
 generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
-generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8")
+generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
 generate_asset_header(source_css, output_css, "index_css", "text/css; charset=utf-8")
 generate_asset_header(source_favicon, output_favicon, "favicon_ico", "image/x-icon")
