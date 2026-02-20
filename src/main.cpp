@@ -29,10 +29,30 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
+void writeFloat(WiFiClient& client, float value) {
+  float rounded = roundf(value * 10.0f) / 10.0f;
+  long integerPart = static_cast<long>(rounded);
+  if (rounded == static_cast<float>(integerPart)) {
+    client.print(integerPart);
+  } else {
+    client.print(rounded, 1);
+  }
+}
+
 struct Scd30Reading {
   uint16_t co2;
   float temp;
   float hum;
+  public:
+    void WriteJson(WiFiClient& client) const {
+      client.print("{\"co2\":");
+      client.print(co2);
+      client.print(",\"temp\":");
+      writeFloat(client, temp);
+      client.print(",\"hum\":");
+      writeFloat(client, hum);
+      client.print("}");
+    }
 };
 
 const ulong DEBUG_INTERVAL = 30 * 1000;
@@ -138,20 +158,21 @@ bool setupScd30() {
 
 // Loop
 
+ulong loopNow = 0;
 ulong nextDebug = 0;
 void loopScd30();
 void loopWebServer();
 void loop() {
+  loopNow = millis();
   loopScd30();
   loopWebServer();
   
-  ulong now = millis();
-  if (now >= nextDebug) {
+  if (loopNow >= nextDebug) {
     if(WiFi.status() != WL_CONNECTED) {
       DBG_PRINTLN(F("WiFi connection lost. Attempting to reconnect..."));
       setupWifi();
     }
-    nextDebug = now + DEBUG_INTERVAL;
+    nextDebug = loopNow + DEBUG_INTERVAL;
     DBG_PRINT(F("Wifi: "));
     DBG_PRINT(WiFi.localIP().toString());
     DBG_PRINT(F(", "));
@@ -168,10 +189,12 @@ void loop() {
   }
 }
 
+ulong nextScd30 = 0;
 void loopScd30() {
-  if(lastRead == 0 || millis() - lastRead > SCD30_INTERVAL) {
+  if (loopNow >= nextScd30) {
+    nextScd30 = loopNow + SCD30_INTERVAL;
     if (scd30.dataAvailable()) {
-      lastRead = millis();
+      lastRead = loopNow;
       lastCo2 = scd30.getCO2();
       lastTemperature = scd30.getTemperature();
       lastHumidity = scd30.getHumidity();
@@ -185,6 +208,7 @@ void loopScd30() {
 
 // Web Server
 
+void writeJsonHeader(WiFiClient& client);
 void writeJsonData(WiFiClient& client);
 void writeJsonCurrent(WiFiClient& client);
 void writeJsonCacheAll(WiFiClient& client);
@@ -194,10 +218,9 @@ void writeJsonCacheHumidity(WiFiClient& client);
 void writeJsonCurrentCo2(WiFiClient& client);
 void writeJsonCurrentTemperature(WiFiClient& client);
 void writeJsonCurrentHumidity(WiFiClient& client);
+
 typedef void (*JsonSender)(WiFiClient&);
 void sendJson(WiFiClient& client, JsonSender method);
-void writeJsonHeader(WiFiClient& client);
-void writeFloat(WiFiClient& client, float value);
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength);
 
@@ -301,27 +324,11 @@ void writeJsonHeader(WiFiClient& client) {
   client.println();
 }
 
-void writeFloat(WiFiClient& client, float value) {
-  float rounded = roundf(value * 10.0f) / 10.0f;
-  long integerPart = static_cast<long>(rounded);
-  if (rounded == static_cast<float>(integerPart)) {
-    client.print(integerPart);
-  } else {
-    client.print(rounded, 1);
-  }
-}
-
 void writeJsonCacheAll(WiFiClient& client) {
   client.print('[');
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
     const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
-    client.print(F("{\"co2\":"));
-    client.print(reading.co2);
-    client.print(F(",\"temp\":"));
-    writeFloat(client, reading.temp);
-    client.print(F(",\"hum\":"));
-    writeFloat(client, reading.hum);
-    client.print('}');
+    reading.WriteJson(client);
     if (i + 1 < readingIndex + READING_CACHE_SIZE) {
       client.print(',');
     }
@@ -330,7 +337,7 @@ void writeJsonCacheAll(WiFiClient& client) {
 }
 
 void writeJsonCacheCo2(WiFiClient& client) {
-  client.print(F("["));
+  client.print('[');
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
     const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
     client.print(reading.co2, 1);
@@ -338,11 +345,11 @@ void writeJsonCacheCo2(WiFiClient& client) {
       client.print(',');
     }
   }
-  client.print(F("]"));
+  client.print(']');
 }
 
 void writeJsonCacheTemperature(WiFiClient& client) {
-  client.print(F("["));
+  client.print('[');
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
     const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
     writeFloat(client, reading.temp);
@@ -350,11 +357,11 @@ void writeJsonCacheTemperature(WiFiClient& client) {
       client.print(',');
     }
   }
-  client.print(F("]"));
+  client.print(']');
 }
 
 void writeJsonCacheHumidity(WiFiClient& client) {
-  client.print(F("["));
+  client.print('[');
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
     const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
     writeFloat(client, reading.hum);
@@ -362,17 +369,12 @@ void writeJsonCacheHumidity(WiFiClient& client) {
       client.print(',');
     }
   }
-  client.print(F("]"));
+  client.print(']');
 }
 
 void writeJsonCurrent(WiFiClient& client) {
-  client.print(F("{\"co2\":"));
-  client.print(lastCo2);
-  client.print(F(",\"temp\":"));
-  writeFloat(client, lastTemperature);
-  client.print(F(",\"hum\":"));
-  writeFloat(client, lastHumidity);
-  client.print('}');
+  readings[(readingIndex + READING_CACHE_SIZE - 1) % READING_CACHE_SIZE]
+    .WriteJson(client);
 }
 
 void writeJsonCurrentCo2(WiFiClient& client) {
