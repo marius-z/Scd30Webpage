@@ -1,7 +1,56 @@
 const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 300;
-const co2Values = [];
-const tempValues = [];
+const readingsCache = [];
+
+class Scd30Reading {
+    constructor(co2, temperature, humidity) {
+        this.co2 = Number.isFinite(co2) ? co2 : 0;
+        this.temp = Number.isFinite(temperature) ? temperature : 0;
+        this.hum = Number.isFinite(humidity) ? humidity : 0;
+    }
+    static unwrap(data) {
+        if (data && typeof data === 'object') {
+            const co2 = Number(data.co2);
+            const temperature = Number(data.temp);
+            const humidity = Number(data.hum);
+            if (Number.isFinite(co2) && Number.isFinite(temperature) && Number.isFinite(humidity)) {
+                return new Scd30Reading(co2, temperature, humidity);
+            }
+        }
+        return null;
+    }
+}
+
+function renderApiLinks() {
+    const apiText = document.getElementById('apiText');
+    if (!apiText) {
+        return;
+    }
+
+    const protocol = window.location.protocol || 'http:';
+    const hostname = window.location.hostname || 'localhost';
+    const port = window.location.port ? `:${window.location.port}` : '';
+    const baseUrl = `${protocol}//${hostname}${port}`;
+    const endpoints = [
+        '/cache/',
+        '/cache/co2',
+        '/cache/temperature',
+        '/cache/humidity',
+        '/current/',
+        '/current/co2',
+        '/current/temperature',
+        '/current/humidity'
+    ];
+
+    const linksHtml = endpoints
+        .map((endpoint) => {
+            const url = `${baseUrl}${endpoint}`;
+            return `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></li>`;
+        })
+        .join('');
+
+    apiText.innerHTML = `<p>API Endpoints</p><ul>${linksHtml}</ul>`;
+}
 
 async function initial() {
     const errorText = document.getElementById('errorText');
@@ -9,16 +58,24 @@ async function initial() {
     const timeoutId = setTimeout(() => abort.abort(), 20 * 1000);
 
     try {
-        const response = await fetch('/data', { signal: abort.signal });
+        const response = await fetch('/cache/', { signal: abort.signal });
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        const data = await response.json();
-        co2Values.push(...(data.co2Values || []).slice(-MAX_CACHED_VALUES));
-        tempValues.push(...Array(MAX_CACHED_VALUES).fill(20));        
-        updateTable(data);
-        updateChart(data);
+        const responseData = await response.json();
+        const data = Array.isArray(responseData.data) ? responseData.data : [];
+        const fetchedReadings = Array.isArray(data) ? data : [];
+        readingsCache.length = 0;
+        for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
+            const normalized = Scd30Reading.unwrap(reading);
+            if (normalized !== null) {
+                readingsCache.push(normalized);
+            }
+        }
+
+        updateTable(responseData);
+        updateChart(responseData);
     }
     catch (error) {
         if (error) {
@@ -53,27 +110,21 @@ async function updateData() {
     const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
     try {
-        const response = await fetch('/current', { signal: abort.signal });
+        const response = await fetch('/current/', { signal: abort.signal });
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        const data = await response.json();
-        if (typeof data.co2 === 'number' && Number.isFinite(data.co2)) {
-            co2Values.push(data.co2);
-            if (co2Values.length > MAX_CACHED_VALUES) {
-                co2Values.shift();
+        const responseData = await response.json();
+        const currentReading = Scd30Reading.unwrap(responseData.data);
+        if (currentReading !== null) {
+            readingsCache.push(currentReading);
+            if (readingsCache.length > MAX_CACHED_VALUES) {
+                readingsCache.shift();
             }
         }
-        if (typeof data.temperature === 'number' && Number.isFinite(data.temperature)) {
-            tempValues.push(data.temperature);
-            if (tempValues.length > MAX_CACHED_VALUES) {
-                tempValues.shift();
-            }
-        }
-
         errorText.textContent = '';
-        return data;
+        return responseData;
     }
     catch (error) {
         if (error) {
@@ -93,26 +144,29 @@ async function updateData() {
     }
 }
 
-function updateTable(data) {
+function updateTable(response) {
     const cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
-    const hasCo2Values = Array.isArray(co2Values) && co2Values.length > 0;
-    const lastCo2 = hasCo2Values ? co2Values[co2Values.length - 1] : null;
-    const hasTempValues = Array.isArray(tempValues) && tempValues.length > 0;
-    const lastTemp = hasTempValues ? tempValues[tempValues.length - 1] : null;
+    let scd30Data = Scd30Reading.unwrap(response?.data);
+    if (scd30Data === null) {
+        scd30Data = Scd30Reading.unwrap(response);
+    }
+    const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
+    const lastReading = scd30Data !== null ? scd30Data : (hasReadings ? readingsCache[readingsCache.length - 1] : null);
+    
     const tenMinuteOffset = Math.round((10 * 60 * 1000) / UPDATE_INTERVAL);
     const oneHourOffset = Math.round((60 * 60 * 1000) / UPDATE_INTERVAL);
 
     function getCo2Delta(offset) {
-        if (!hasCo2Values || lastCo2 === null || co2Values.length <= offset) {
+        if (!hasReadings || lastReading === null || readingsCache.length <= offset) {
             return null;
         }
 
-        const previous = co2Values[co2Values.length - 1 - offset];
+        const previous = readingsCache[readingsCache.length - 1 - offset]?.co2;
         if (!Number.isFinite(previous)) {
             return null;
         }
 
-        return Math.round(lastCo2 - previous);
+        return Math.round(lastReading.co2 - previous);
     }
 
     function formatCo2Delta(cell, delta) {
@@ -133,23 +187,23 @@ function updateTable(data) {
         }
     }
 
-    cells[0].textContent = hasCo2Values ? co2Values[co2Values.length - 1] : 'N/A';
+    cells[0].textContent = Number.isFinite(lastReading?.co2) ? lastReading.co2 : 'N/A';
     formatCo2Delta(cells[1], getCo2Delta(tenMinuteOffset));
     formatCo2Delta(cells[2], getCo2Delta(oneHourOffset));
-    cells[3].textContent = data.temperature !== undefined ? data.temperature.toFixed(1) : 'N/A';
-    cells[4].textContent = data.humidity !== undefined ? data.humidity.toFixed(1) : 'N/A';
-    cells[5].textContent = data.wifiRssi !== undefined ? data.wifiRssi : 'N/A';
-    cells[6].textContent = data.freeRam !== undefined ? data.freeRam : 'N/A';
+    cells[3].textContent = Number.isFinite(lastReading?.temp) ? lastReading.temp.toFixed(1) : 'N/A';
+    cells[4].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
+    cells[5].textContent = response.wifiRssi !== undefined ? response.wifiRssi : 'N/A';
+    cells[6].textContent = response.freeRam !== undefined ? response.freeRam : 'N/A';
 }
 
 function updateChart(data) {
     const chart = document.getElementById('chart');
-    const hasCo2Values = Array.isArray(co2Values) && co2Values.length > 0;
-    const hasTempValues = Array.isArray(tempValues) && tempValues.length > 0;
-    if (!hasCo2Values && !hasTempValues) {
+    if (readingsCache.length <= 0) {
         chart.innerHTML = '';
         return;
     }
+    const co2Values = readingsCache.map((reading) => reading.co2);
+    const tempValues = readingsCache.map((reading) => reading.temp);
 
     const width = 640;
     const height = 250;
@@ -161,14 +215,14 @@ function updateChart(data) {
     const plotLeft = 44;
     const plotRight = width - 52;
     const plotWidth = plotRight - plotLeft;
-    const validCo2Values = hasCo2Values ? co2Values.filter((value) => Number.isFinite(value) && value > 0) : [];
+    const validCo2Values = co2Values.filter((value) => Number.isFinite(value) && value > 0);
     const dataMin = validCo2Values.length > 0 ? Math.min(...validCo2Values) : 0;
     const dataMax = validCo2Values.length > 0 ? Math.max(...validCo2Values) : 1000;
     const yMin = Math.floor(dataMin / 100) * 100;
     const yMax = Math.max(yMin + 100, Math.ceil(dataMax / 100) * 100);
     const yRange = yMax - yMin;
 
-    const validTempValues = hasTempValues ? tempValues.filter((value) => Number.isFinite(value) && value > 0) : [];
+    const validTempValues = tempValues.filter((value) => Number.isFinite(value) && value > 0);
     const tempDataMin = validTempValues.length > 0 ? Math.min(...validTempValues) : 0;
     const tempDataMax = validTempValues.length > 0 ? Math.max(...validTempValues) : 30;
     const tempYMin = Math.floor((tempDataMin - 1) * 2) / 2;
@@ -244,6 +298,7 @@ function updateChart(data) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    renderApiLinks();
     await initial();
     setInterval(update, UPDATE_INTERVAL);
 });

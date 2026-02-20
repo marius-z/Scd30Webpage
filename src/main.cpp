@@ -31,8 +31,8 @@ int freeRam() {
 
 struct Scd30Reading {
   uint16_t co2;
-  float temperature;
-  float humidity;
+  float temp;
+  float hum;
 };
 
 const ulong DEBUG_INTERVAL = 30 * 1000;
@@ -41,7 +41,6 @@ const size_t READING_CACHE_SIZE = 300;
 
 char ssid[] = WIFI_SSID;
 char pass[] = WIFI_PASS;
-ulong lastDebug = 0;
 ulong lastRead = 0;
 uint16_t lastCo2 = 0;
 float lastTemperature = 0;
@@ -139,20 +138,20 @@ bool setupScd30() {
 
 // Loop
 
+ulong nextDebug = 0;
 void loopScd30();
 void loopWebServer();
 void loop() {
-  if(WiFi.status() != WL_CONNECTED) {
-    DBG_PRINTLN(F("WiFi connection lost. Attempting to reconnect..."));
-    setupWifi();
-  }
-
   loopScd30();
   loopWebServer();
   
-  unsigned long tNow = millis();
-  if (tNow - lastDebug > DEBUG_INTERVAL) {
-    lastDebug = tNow;
+  ulong now = millis();
+  if (now >= nextDebug) {
+    if(WiFi.status() != WL_CONNECTED) {
+      DBG_PRINTLN(F("WiFi connection lost. Attempting to reconnect..."));
+      setupWifi();
+    }
+    nextDebug = now + DEBUG_INTERVAL;
     DBG_PRINT(F("Wifi: "));
     DBG_PRINT(WiFi.localIP().toString());
     DBG_PRINT(F(", "));
@@ -186,8 +185,19 @@ void loopScd30() {
 
 // Web Server
 
-void sendJsonData(WiFiClient& client);
-void sendJsonCurrent(WiFiClient& client);
+void writeJsonData(WiFiClient& client);
+void writeJsonCurrent(WiFiClient& client);
+void writeJsonCacheAll(WiFiClient& client);
+void writeJsonCacheCo2(WiFiClient& client);
+void writeJsonCacheTemperature(WiFiClient& client);
+void writeJsonCacheHumidity(WiFiClient& client);
+void writeJsonCurrentCo2(WiFiClient& client);
+void writeJsonCurrentTemperature(WiFiClient& client);
+void writeJsonCurrentHumidity(WiFiClient& client);
+typedef void (*JsonSender)(WiFiClient&);
+void sendJson(WiFiClient& client, JsonSender method);
+void writeJsonHeader(WiFiClient& client);
+void writeFloat(WiFiClient& client, float value);
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength);
 
@@ -245,10 +255,22 @@ void loopWebServer() {
           sendGzipResponse(client, index_js_header, index_js_gz, index_js_gz_len);
         } else if (path == "/favicon.ico") {
           sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
-        } else if (path == "/data") {
-          sendJsonData(client);
-        } else if (path == "/current") {
-          sendJsonCurrent(client);
+        } else if (path == "/cache" || path == "/cache/") {
+          sendJson(client, writeJsonCacheAll);
+        } else if (path == "/cache/co2") {
+          sendJson(client, writeJsonCacheCo2);
+        } else if (path == "/cache/temperature") {
+          sendJson(client, writeJsonCacheTemperature);
+        } else if (path == "/cache/humidity") {
+          sendJson(client, writeJsonCacheHumidity);
+        } else if (path == "/current" || path == "/current/") {
+          sendJson(client, writeJsonCurrent);
+        } else if (path == "/current/co2") {
+          sendJson(client, writeJsonCurrentCo2);
+        } else if (path == "/current/temperature") {
+          sendJson(client, writeJsonCurrentTemperature);
+        } else if (path == "/current/humidity") {
+          sendJson(client, writeJsonCurrentHumidity);
         } else {
           sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
         }
@@ -257,53 +279,117 @@ void loopWebServer() {
       }
     }
 
-    delay(1);
     client.stop();
   }
 }
 
-void sendJsonHeader(WiFiClient& client) {
+void sendJson(WiFiClient& client, JsonSender method) {
+  writeJsonHeader(client);
+  client.print(F("{\"wifiRssi\":"));
+  client.print(WiFi.RSSI());
+  client.print(F(",\"freeRam\":"));
+  client.print(freeRam());
+  client.print(F(",\"data\":"));
+  method(client);
+  client.print('}');
+}
+
+void writeJsonHeader(WiFiClient& client) {
   client.println(F("HTTP/1.1 200 OK"));
   client.println(F("Content-Type: application/json"));
   client.println(F("Connection: close"));
   client.println();
 }
 
-void sendJsonData(WiFiClient& client) {
-  sendJsonHeader(client);
+void writeFloat(WiFiClient& client, float value) {
+  float rounded = roundf(value * 10.0f) / 10.0f;
+  long integerPart = static_cast<long>(rounded);
+  if (rounded == static_cast<float>(integerPart)) {
+    client.print(integerPart);
+  } else {
+    client.print(rounded, 1);
+  }
+}
 
-  client.print(F("{\"wifiRssi\":"));
-  client.print(WiFi.RSSI());
-  client.print(F(",\"freeRam\":"));
-  client.print(freeRam());
-  client.print(F(",\"co2Values\":["));
+void writeJsonCacheAll(WiFiClient& client) {
+  client.print('[');
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
     const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    client.print(F("{\"co2\":"));
     client.print(reading.co2);
+    client.print(F(",\"temp\":"));
+    writeFloat(client, reading.temp);
+    client.print(F(",\"hum\":"));
+    writeFloat(client, reading.hum);
+    client.print('}');
     if (i + 1 < readingIndex + READING_CACHE_SIZE) {
       client.print(',');
     }
   }
-  client.print(F("],\"temperature\":"));
-  client.print(lastTemperature);
-  client.print(F(",\"humidity\":"));
-  client.print(lastHumidity);
+  client.print(']');
+}
+
+void writeJsonCacheCo2(WiFiClient& client) {
+  client.print(F("["));
+  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    client.print(reading.co2, 1);
+    if (i + 1 < readingIndex + READING_CACHE_SIZE) {
+      client.print(',');
+    }
+  }
+  client.print(F("]"));
+}
+
+void writeJsonCacheTemperature(WiFiClient& client) {
+  client.print(F("["));
+  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    writeFloat(client, reading.temp);
+    if (i + 1 < readingIndex + READING_CACHE_SIZE) {
+      client.print(',');
+    }
+  }
+  client.print(F("]"));
+}
+
+void writeJsonCacheHumidity(WiFiClient& client) {
+  client.print(F("["));
+  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    writeFloat(client, reading.hum);
+    if (i + 1 < readingIndex + READING_CACHE_SIZE) {
+      client.print(',');
+    }
+  }
+  client.print(F("]"));
+}
+
+void writeJsonCurrent(WiFiClient& client) {
+  client.print(F("{\"co2\":"));
+  client.print(lastCo2);
+  client.print(F(",\"temp\":"));
+  writeFloat(client, lastTemperature);
+  client.print(F(",\"hum\":"));
+  writeFloat(client, lastHumidity);
   client.print('}');
 }
 
-void sendJsonCurrent(WiFiClient& client) {
-  sendJsonHeader(client);
-
-  client.print(F("{\"wifiRssi\":"));
-  client.print(WiFi.RSSI());
-  client.print(F(",\"freeRam\":"));
-  client.print(freeRam());
-  client.print(F(",\"co2\":"));
+void writeJsonCurrentCo2(WiFiClient& client) {
+  client.print(F("{\"co2\":"));
   client.print(lastCo2);
-  client.print(F(",\"temperature\":"));
-  client.print(lastTemperature);
-  client.print(F(",\"humidity\":"));
-  client.print(lastHumidity);
+  client.print('}');
+}
+
+void writeJsonCurrentTemperature(WiFiClient& client) {
+  client.print(F("{\"temperature\":"));
+  writeFloat(client, lastTemperature);
+  client.print('}');
+}
+
+void writeJsonCurrentHumidity(WiFiClient& client) {
+  client.print(F("{\"humidity\":"));
+  writeFloat(client, lastHumidity);
   client.print('}');
 }
 
