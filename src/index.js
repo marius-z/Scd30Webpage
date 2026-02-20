@@ -218,7 +218,7 @@ function updateChart(data) {
     for (const tick of yTicks) {
         const y = plotBottom - ((tick - yMin) / yRange) * plotHeight;
         yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
-        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="currentColor">${tick}</text>`;
+        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="red">${tick}</text>`;
     }
 
     const tempTicks = Array.from({ length: 4 }, (_, index) => {
