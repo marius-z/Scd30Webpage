@@ -1,4 +1,3 @@
-// #include <EEPROM.h>
 #include <SPI.h>
 #include <vector>
 #include <WiFiNINA.h>
@@ -14,7 +13,6 @@
 
 // #define DEBUG
 #define DBG_PRINT_ENABLED
-
 #ifdef DEBUG
   #define DBG_PRINT_ENABLED
 #endif
@@ -31,9 +29,15 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-const ulong DEBUG_INTERVAL = 5 * 1000;
+struct Scd30Reading {
+  uint16_t co2;
+  float temperature;
+  float humidity;
+};
+
+const ulong DEBUG_INTERVAL = 30 * 1000;
 const ulong SCD30_INTERVAL = 60 * 1000;
-const size_t CO2_CACHE_SIZE = 300; // ~ 300 bytes RAM (usage takes more)
+const size_t READING_CACHE_SIZE = 300;
 
 char ssid[] = WIFI_SSID;
 char pass[] = WIFI_PASS;
@@ -42,8 +46,8 @@ ulong lastRead = 0;
 uint16_t lastCo2 = 0;
 float lastTemperature = 0;
 float lastHumidity = 0;
-uint16_t co2Values[CO2_CACHE_SIZE];
-uint16_t co2Index = 0;
+Scd30Reading readings[READING_CACHE_SIZE];
+size_t readingIndex = 0;
 
 WiFiServer server(80);
 SCD30 scd30;
@@ -126,6 +130,8 @@ bool setupScd30() {
         DBG_PRINTLN(F("SCD30 not detected."));
         delay(DEBUG_INTERVAL);
     }
+    scd30.setTemperatureOffset(3.0f);
+
     DBG_PRINT(F("Connected. Auto calibration: "));
     DBG_PRINTLN(scd30.getAutoSelfCalibration() ? F("true") : F("false"));
     return true;
@@ -136,26 +142,30 @@ bool setupScd30() {
 void loopScd30();
 void loopWebServer();
 void loop() {
+  if(WiFi.status() != WL_CONNECTED) {
+    DBG_PRINTLN(F("WiFi connection lost. Attempting to reconnect..."));
+    setupWifi();
+  }
+
   loopScd30();
   loopWebServer();
   
   unsigned long tNow = millis();
   if (tNow - lastDebug > DEBUG_INTERVAL) {
     lastDebug = tNow;
-    DBG_PRINT(F("Wifi:  LocalIP="));
+    DBG_PRINT(F("Wifi: "));
     DBG_PRINT(WiFi.localIP().toString());
-    DBG_PRINT(F(", RSSI="));
+    DBG_PRINT(F(", "));
     DBG_PRINT(WiFi.RSSI());
-    DBG_PRINTLN(F(" dBm"));
-    DBG_PRINT(F("SCD30: CO2="));
+    DBG_PRINT(F(" dBm, RAM: "));
+    DBG_PRINT(freeRam());
+    DBG_PRINT(F(", SCD30: "));
     DBG_PRINT(lastCo2);
-    DBG_PRINT(F(" ppm, Temperature="));
+    DBG_PRINT(F(" ppm, "));
     DBG_PRINT(lastTemperature);
-    DBG_PRINT(F(" °C, Humidity="));
+    DBG_PRINT(F(" °C, "));
     DBG_PRINT(lastHumidity);
     DBG_PRINTLN(F(" %"));
-    DBG_PRINT(F("RAM:   "));
-    DBG_PRINTLN(freeRam());
   }
 }
 
@@ -166,8 +176,10 @@ void loopScd30() {
       lastCo2 = scd30.getCO2();
       lastTemperature = scd30.getTemperature();
       lastHumidity = scd30.getHumidity();
-      co2Values[co2Index] = lastCo2;
-      co2Index = (co2Index + 1) % CO2_CACHE_SIZE;
+
+      Scd30Reading reading = {lastCo2, lastTemperature, lastHumidity};
+      readings[readingIndex] = reading;
+      readingIndex = (readingIndex + 1) % READING_CACHE_SIZE;
     }
   }
 }
@@ -265,9 +277,10 @@ void sendJsonData(WiFiClient& client) {
   client.print(F(",\"freeRam\":"));
   client.print(freeRam());
   client.print(F(",\"co2Values\":["));
-  for (uint i = co2Index; i < co2Index + CO2_CACHE_SIZE; i++) {
-    client.print(co2Values[i % CO2_CACHE_SIZE]);
-    if (i < co2Index + CO2_CACHE_SIZE - 1) {
+  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    client.print(reading.co2);
+    if (i + 1 < readingIndex + READING_CACHE_SIZE) {
       client.print(',');
     }
   }
