@@ -1,11 +1,12 @@
 :root {
-    color-scheme: light dark;
     --bg: #BBB;
     --text: #222;
     --surface: #BBB;
     --surface-2: #AAA;
     --border: #999;
     --chart-line: #222;
+
+    --padding: 0.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,11 +20,32 @@
     }
 }
 
+@media (resolution > 2dppx) or ((width < 30rem) or (height < 30rem)) {
+    :root {
+        --padding: 0.25rem;
+    }
+}
+
 body {
     font-family: Arial, sans-serif;
-    margin: 16px;
     color: var(--text);
     background: var(--bg);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    margin: var(--padding);
+    gap: var(--padding);
+}
+
+@media (max-width: 42rem) {
+    body {
+        margin: calc(var(--padding) / 2);
+        gap: calc(var(--padding) / 2);
+    }
+}
+
+body > :not(#chart) {
+    width: min(100%, 27.5rem);
 }
 
 table {
@@ -35,42 +57,34 @@ tr:not(:first-child) {
 }
 
 td {
-    padding: 8px 12px;
-}
-
-td:first-child {
-    font-weight: 600;
+    padding: var(--padding) calc(2 * var(--padding));
     background: var(--surface-2);
 }
 
+td:last-child {
+    text-align: right;
+}
+
 .card {
-    display: inline-block;
-    vertical-align: top;
-    padding: 8px;
+    flex: 1 1 fit-content;
+    padding: var(--padding);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0.5rem;
     background: var(--surface);
     box-sizing: border-box;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
-    min-width: 320px;
+    box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);
 }
 
 #chart svg {
     color: var(--chart-line);
-    max-width: 100%;
-    min-width: 640px;
-    min-height: 250px;
+    width: 100%;
     height: auto;
+    min-height: 10rem;
 }
 
 #warnings {
+    flex-basis: 100%;
     font-weight: 600;
     color: #E44;
     white-space: pre-wrap;
-}
-
-@media (max-width: 700px) {
-    body {
-        margin: 8px;
-    }
 }
