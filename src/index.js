@@ -8,17 +8,58 @@ class Scd30Reading {
         this.temp = Number.isFinite(temperature) ? temperature : 0;
         this.hum = Number.isFinite(humidity) ? humidity : 0;
     }
-    static unwrap(data) {
-        if (data && typeof data === 'object') {
-            const co2 = Number(data.co2);
-            const temperature = Number(data.temp);
-            const humidity = Number(data.hum);
-            if (Number.isFinite(co2) && Number.isFinite(temperature) && Number.isFinite(humidity)) {
-                return new Scd30Reading(co2, temperature, humidity);
-            }
+    static BINARY_SIZE = 2 + 4 + 4; // uint16 + float32 + float32
+    static decode(view, offset) {
+        if (offset < 0 || offset + Scd30Reading.BINARY_SIZE > view.byteLength) {
+            return null;
         }
-        return null;
+
+        const co2 = view.getUint16(offset, true);
+        const temperature = view.getFloat32(offset + 2, true);
+        const humidity = view.getFloat32(offset + 6, true);
+        return new Scd30Reading(co2, temperature, humidity);
     }
+}
+
+class DebugInfo {
+    constructor(rssi, ram) {
+        this.rssi = Number.isFinite(rssi) ? rssi : 0;
+        this.ram = Number.isFinite(ram) ? ram : 0;
+    }
+    static BINARY_SIZE = 8; // int32 + int32
+    static decode(view, offset) {
+        if (offset < 0 || offset + DebugInfo.BINARY_SIZE > view.byteLength) {
+            return null;
+        }
+
+        const rssi = view.getInt32(offset, true);
+        const ram = view.getInt32(offset + 4, true);
+        return new DebugInfo(rssi, ram);
+    }
+}
+
+function decodeReadingsArray(buffer) {
+    const view = new DataView(buffer);
+    const decoded = [];
+
+    for (let offset = 0; offset + Scd30Reading.BINARY_SIZE <= view.byteLength; offset += Scd30Reading.BINARY_SIZE) {
+        const reading = Scd30Reading.decode(view, offset);
+        if (reading !== null) {
+            decoded.push(reading);
+        }
+    }
+
+    return decoded;
+}
+
+function decodeReading(buffer) {
+    const view = new DataView(buffer);
+    return Scd30Reading.decode(view, 0);
+}
+
+function decodeDebug(buffer) {
+    const view = new DataView(buffer);
+    return DebugInfo.decode(view, 0);
 }
 
 function renderApiLinks() {
@@ -64,18 +105,15 @@ async function initial() {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        const responseData = await response.json();
-        const fetchedReadings = Array.isArray(responseData) ? responseData : [];
+        const responseData = await response.arrayBuffer();
+        const fetchedReadings = decodeReadingsArray(responseData);
         readingsCache.length = 0;
         for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
-            const normalized = Scd30Reading.unwrap(reading);
-            if (normalized !== null) {
-                readingsCache.push(normalized);
-            }
+            readingsCache.push(reading);
         }
 
-        updateTable(responseData);
-        updateChart(responseData);
+        updateTable();
+        updateChart();
     }
     catch (error) {
         if (error) {
@@ -98,8 +136,8 @@ async function initial() {
 async function update() {
     const data = await updateData();
     if (data !== null) {
-        updateTable(data);
-        updateChart(data);
+        updateTable();
+        updateChart();
     }
 
     const debugData = await updateDebugData();
@@ -119,8 +157,8 @@ async function updateData() {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        const responseData = await response.json();
-        const currentReading = Scd30Reading.unwrap(responseData);
+        const responseData = await response.arrayBuffer();
+        const currentReading = decodeReading(responseData);
         if (currentReading !== null) {
             readingsCache.push(currentReading);
             if (readingsCache.length > MAX_CACHED_VALUES) {
@@ -128,7 +166,7 @@ async function updateData() {
             }
         }
         warnings.textContent = '';
-        return responseData;
+        return currentReading;
     }
     catch (error) {
         if (error) {
@@ -158,7 +196,8 @@ async function updateDebugData() {
             throw new Error(`HTTP ${response.status}`);
         }
 
-        return await response.json();
+        const responseData = await response.arrayBuffer();
+        return decodeDebug(responseData);
     }
     catch (error) {
         const warnings = document.getElementById('warnings');
@@ -180,11 +219,10 @@ function updateDebug(response) {
     cells[1].textContent = response?.ram !== undefined ? response.ram : 'N/A';
 }
 
-function updateTable(response) {
+function updateTable() {
     const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');// td:not(:first-child)');
-    let scd30Data = Scd30Reading.unwrap(response);
     const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
-    const lastReading = scd30Data !== null ? scd30Data : (hasReadings ? readingsCache[readingsCache.length - 1] : null);
+    const lastReading = hasReadings ? readingsCache[readingsCache.length - 1] : null;
     
     const tenMinuteOffset = Math.round((10 * 60 * 1000) / UPDATE_INTERVAL);
     const oneHourOffset = Math.round((60 * 60 * 1000) / UPDATE_INTERVAL);
@@ -227,7 +265,7 @@ function updateTable(response) {
     cells[4].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
 }
 
-function updateChart(data) {
+function updateChart() {
     const chart = document.getElementById('chart');
     if (readingsCache.length <= 0) {
         chart.innerHTML = '';
