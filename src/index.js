@@ -285,11 +285,11 @@ function updateChart() {
     const plotRight = width - 52;
     const plotWidth = plotRight - plotLeft;
     const validCo2Values = co2Values.filter((value) => Number.isFinite(value) && value > 0);
-    const dataMin = validCo2Values.length > 0 ? Math.min(...validCo2Values) : 0;
-    const dataMax = validCo2Values.length > 0 ? Math.max(...validCo2Values) : 1000;
-    const yMin = Math.floor(dataMin / 100) * 100;
-    const yMax = Math.max(yMin + 100, Math.ceil(dataMax / 100) * 100);
-    const yRange = yMax - yMin;
+    const co2DataMin = validCo2Values.length > 0 ? Math.min(...validCo2Values) : 0;
+    const co2DataMax = validCo2Values.length > 0 ? Math.max(...validCo2Values) : 1000;
+    const co2Min = Math.floor(co2DataMin / 100) * 100;
+    const co2Max = Math.max(co2Min + 100, Math.ceil(co2DataMax / 100) * 100);
+    const co2Range = co2Max - co2Min;
 
     const validTempValues = tempValues.filter((value) => Number.isFinite(value) && value > 0);
     const tempDataMin = validTempValues.length > 0 ? Math.min(...validTempValues) : 0;
@@ -320,7 +320,7 @@ function updateChart() {
             .join(' ');
     }
 
-    const co2Points = buildSeriesPoints(co2Values, yMin, yRange);
+    const co2Points = buildSeriesPoints(co2Values, co2Min, co2Range);
     const tempPoints = buildSeriesPoints(tempValues, tempYMin, tempYRange);
 
     const totalHours = (UPDATE_INTERVAL * MAX_CACHED_VALUES) / (1000 * 60 * 60);
@@ -332,24 +332,104 @@ function updateChart() {
         hourMarks += `<text x="${x}" y="${labelY}" text-anchor="middle" font-size="12" fill="currentColor">${label}</text>`;
     }
 
-    const yTicks = Array.from({ length: 4 }, (_, index) => {
-        if (index === 0) return yMin;
-        if (index === 3) return yMax;
-        return Math.round((yMin + (index * yRange) / 3) / 10) * 10;
-    });
-    let yMarks = '';
-    for (const tick of yTicks) {
-        const y = plotBottom - ((tick - yMin) / yRange) * plotHeight;
-        yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
-        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="red">${tick}</text>`;
+    const ppmColors = [
+        {to: 1000, color:'#8E8'},
+        {to: 1500, color:'#AE8'},
+        {to: 2000, color:'#EE8'},
+        {to: 2500, color:'#E88'},
+        {to: 3000, color:'#E44'},
+        {to: Infinity, color:'#A22'}
+    ];
+
+    function getPpmColor(value) {
+        const band = ppmColors.find((entry) => value <= entry.to);
+        return band ? band.color : 'currentColor';
     }
 
-    const tempTicks = Array.from({ length: 4 }, (_, index) => {
-        if (index === 0) return tempYMin;
-        if (index === 3) return tempYMax;
-        const tickValue = tempYMin + (index * tempYRange) / 3;
-        return Math.round(tickValue * 10) / 10;
-    });
+    let ppmBands = '';
+    let bandStart = co2Min;
+    for (const band of ppmColors) {
+        const bandEnd = Math.min(band.to, co2Max);
+        if (bandEnd <= bandStart) {
+            continue;
+        }
+        const yTop = plotBottom - ((bandEnd - co2Min) / co2Range) * plotHeight;
+        const yBottom = plotBottom - ((bandStart - co2Min) / co2Range) * plotHeight;
+        ppmBands += `<rect x="${plotLeft}" y="${yTop}" width="${plotWidth}" height="${yBottom - yTop}" fill="${band.color}" fill-opacity="0.14" />`;
+        bandStart = bandEnd;
+        if (bandStart >= co2Max) {
+            break;
+        }
+    }
+
+    const rangeThresholdTicks = ppmColors
+        .map((entry) => entry.to)
+        .filter((value) => Number.isFinite(value) && value > co2Min && value < co2Max);
+
+    const yTicks = [co2Min, ...rangeThresholdTicks, co2Max]
+        .filter((value, index, allValues) => allValues.indexOf(value) === index)
+        .sort((a, b) => a - b);
+
+    let yMarks = '';
+    for (const tick of yTicks) {
+        const y = plotBottom - ((tick - co2Min) / co2Range) * plotHeight;
+        if (tick === co2Min || tick === co2Max) {
+            yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
+        }
+        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}</text>`;
+    }
+
+    function getNiceStep(value) {
+        if (!Number.isFinite(value) || value <= 0) {
+            return 1;
+        }
+
+        const exponent = Math.floor(Math.log10(value));
+        const fraction = value / Math.pow(10, exponent);
+        const niceFractions = [1, 2, 2.5, 5, 10];
+        const niceFraction = niceFractions.find((candidate) => fraction <= candidate) || 10;
+        return niceFraction * Math.pow(10, exponent);
+    }
+
+    function getNextNiceStep(step) {
+        const exponent = Math.floor(Math.log10(step));
+        const scale = Math.pow(10, exponent);
+        const fraction = step / scale;
+        const orderedFractions = [1, 2, 2.5, 5, 10];
+        const currentIndex = orderedFractions.findIndex((candidate) => Math.abs(candidate - fraction) < 1e-9);
+        if (currentIndex >= 0 && currentIndex < orderedFractions.length - 1) {
+            return orderedFractions[currentIndex + 1] * scale;
+        }
+        return orderedFractions[0] * scale * 10;
+    }
+
+    function buildTemperatureTicks(minValue, maxValue, maxIntermediateTicks = 5) {
+        if (!Number.isFinite(minValue) || !Number.isFinite(maxValue) || maxValue <= minValue) {
+            return [minValue, maxValue].filter((value) => Number.isFinite(value));
+        }
+
+        const targetSegments = maxIntermediateTicks + 1;
+        let step = getNiceStep((maxValue - minValue) / targetSegments);
+
+        let candidates = [];
+        for (let iteration = 0; iteration < 8; iteration++) {
+            const start = Math.ceil((minValue + 1e-9) / step) * step;
+            candidates = [];
+
+            for (let tick = start; tick < maxValue - 1e-9; tick += step) {
+                candidates.push(Math.round(tick * 100) / 100);
+            }
+
+            if (candidates.length <= maxIntermediateTicks) {
+                break;
+            }
+            step = getNextNiceStep(step);
+        }
+
+        return [minValue, ...candidates.slice(0, maxIntermediateTicks), maxValue];
+    }
+
+    const tempTicks = buildTemperatureTicks(tempYMin, tempYMax, 5);
     let tempAxisMarks = '';
     for (const tick of tempTicks) {
         const y = plotBottom - ((tick - tempYMin) / tempYRange) * plotHeight;
@@ -363,7 +443,7 @@ function updateChart() {
     const co2Series = co2Points.length > 0 ? `<polyline fill="none" stroke="red" stroke-width="2" points="${co2Points}" />` : '';
     const tempSeries = tempPoints.length > 0 ? `<polyline fill="none" stroke="orange" stroke-width="2" stroke-dasharray="6 4" stroke-opacity="0.85" points="${tempPoints}" />` : '';
 
-    chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${co2Series}${tempSeries}</svg>`;
+    chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${co2Series}${tempSeries}</svg>`;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
