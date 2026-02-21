@@ -22,11 +22,12 @@ class Scd30Reading {
 }
 
 class DebugInfo {
-    constructor(rssi, ram) {
+    constructor(rssi, ram, uptimeMs) {
         this.rssi = Number.isFinite(rssi) ? rssi : 0;
         this.ram = Number.isFinite(ram) ? ram : 0;
+        this.uptimeMs = Number.isFinite(uptimeMs) ? uptimeMs : 0;
     }
-    static BINARY_SIZE = 8; // int32 + int32
+    static BINARY_SIZE = 12; // int32 + int32 + uint32
     static decode(view, offset) {
         if (offset < 0 || offset + DebugInfo.BINARY_SIZE > view.byteLength) {
             return null;
@@ -34,7 +35,8 @@ class DebugInfo {
 
         const rssi = view.getInt32(offset, true);
         const ram = view.getInt32(offset + 4, true);
-        return new DebugInfo(rssi, ram);
+        const uptimeMs = view.getUint32(offset + 8, true);
+        return new DebugInfo(rssi, ram, uptimeMs);
     }
 }
 
@@ -211,12 +213,31 @@ async function updateDebugData() {
 
 function updateDebug(response) {
     const cells = document.querySelectorAll('#debug tbody tr td:nth-child(2)');
-    if (!cells || cells.length < 2) {
+    if (!cells || cells.length < 3) {
         return;
+    }
+
+    function formatUptime(milliseconds) {
+        if (!Number.isFinite(milliseconds) || milliseconds < 0) {
+            return 'N/A';
+        }
+
+        const totalSeconds = Math.floor(milliseconds / 1000);
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        if (days > 0) {
+            return `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     }
 
     cells[0].textContent = response?.rssi !== undefined ? response.rssi : 'N/A';
     cells[1].textContent = response?.ram !== undefined ? response.ram : 'N/A';
+    cells[2].textContent = formatUptime(response?.uptimeMs);
 }
 
 function updateTable() {
@@ -333,10 +354,10 @@ function updateChart() {
     }
 
     const ppmColors = [
-        {to: 1000, color:'#8E8'},
-        {to: 1500, color:'#AE8'},
-        {to: 2000, color:'#EE8'},
-        {to: 2500, color:'#E88'},
+        {to: 1000, color:'#6F6'},
+        {to: 1500, color:'#AF8'},
+        {to: 2000, color:'#FF8'},
+        {to: 2500, color:'#FA8'},
         {to: 3000, color:'#E44'},
         {to: Infinity, color:'#A22'}
     ];

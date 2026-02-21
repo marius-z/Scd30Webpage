@@ -61,19 +61,23 @@ struct Scd30Reading {
 };
 
 struct DebugInfo {
-  int16_t rssi;
-  int16_t ram;
+  int32_t rssi;
+  int32_t ram;
+  uint32_t uptimeMs;
   public:
     void WriteJson(WiFiClient& client) const {
       client.print("{\"rssi\":");
       client.print(rssi);
       client.print(",\"ram\":");
       client.print(ram);
+      client.print(",\"uptimeMs\":");
+      client.print(uptimeMs);
       client.print("}");
     }
     void WriteBinary(WiFiClient& client) const {
       client.write(reinterpret_cast<const uint8_t*>(&rssi), sizeof(rssi));
       client.write(reinterpret_cast<const uint8_t*>(&ram), sizeof(ram));
+      client.write(reinterpret_cast<const uint8_t*>(&uptimeMs), sizeof(uptimeMs));
     }
 };
 
@@ -195,19 +199,19 @@ void loop() {
       setupWifi();
     }
     nextDebug = loopNow + DEBUG_INTERVAL;
-    DBG_PRINT(F("Wifi: "));
-    DBG_PRINT(WiFi.localIP().toString());
-    DBG_PRINT(F(", "));
+    DBG_PRINT(F("Arduino: "));
+    DBG_PRINT(loopNow / 1000);
+    DBG_PRINT(F("s, "));
     DBG_PRINT(WiFi.RSSI());
-    DBG_PRINT(F(" dBm, RAM: "));
+    DBG_PRINT(F("dBm, "));
     DBG_PRINT(freeRam());
-    DBG_PRINT(F(", SCD30: "));
+    DBG_PRINT(F("byte,  SCD30: "));
     DBG_PRINT(lastCo2);
-    DBG_PRINT(F(" ppm, "));
+    DBG_PRINT(F("ppm, "));
     DBG_PRINT(lastTemperature);
-    DBG_PRINT(F(" °C, "));
+    DBG_PRINT(F("°C, "));
     DBG_PRINT(lastHumidity);
-    DBG_PRINTLN(F(" %"));
+    DBG_PRINTLN(F("%"));
   }
 }
 
@@ -337,7 +341,7 @@ void sendBinary(WiFiClient& client, BinaryWriter method) {
 
 void sendBinaryDebug(WiFiClient& client) {
   writeBinaryHeader(client);
-  DebugInfo debugInfo = {WiFi.RSSI(), freeRam()};
+  DebugInfo debugInfo = {WiFi.RSSI(), freeRam(), millis()};
   debugInfo.WriteBinary(client);
 }
 
