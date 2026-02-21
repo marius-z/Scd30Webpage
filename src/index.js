@@ -245,6 +245,7 @@ function updateTable() {
     const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
     const lastReading = hasReadings ? readingsCache[readingsCache.length - 1] : null;
     
+    const oneMinuteOffset = Math.round((1 * 60 * 1000) / UPDATE_INTERVAL);
     const tenMinuteOffset = Math.round((10 * 60 * 1000) / UPDATE_INTERVAL);
     const oneHourOffset = Math.round((60 * 60 * 1000) / UPDATE_INTERVAL);
 
@@ -280,10 +281,11 @@ function updateTable() {
     }
 
     cells[0].textContent = Number.isFinite(lastReading?.co2) ? lastReading.co2 : 'N/A';
-    formatCo2Delta(cells[1], getCo2Delta(tenMinuteOffset));
-    formatCo2Delta(cells[2], getCo2Delta(oneHourOffset));
-    cells[3].textContent = Number.isFinite(lastReading?.temp) ? lastReading.temp.toFixed(1) : 'N/A';
-    cells[4].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
+    formatCo2Delta(cells[1], getCo2Delta(oneMinuteOffset));
+    formatCo2Delta(cells[2], getCo2Delta(tenMinuteOffset));
+    formatCo2Delta(cells[3], getCo2Delta(oneHourOffset));
+    cells[4].textContent = Number.isFinite(lastReading?.temp) ? lastReading.temp.toFixed(1) : 'N/A';
+    cells[5].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
 }
 
 function updateChart() {
@@ -397,7 +399,7 @@ function updateChart() {
         if (tick === co2Min || tick === co2Max) {
             yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
         }
-        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}</text>`;
+        yMarks += `<text x="${plotLeft - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}ppm</text>`;
     }
 
     function getNiceStep(value) {
