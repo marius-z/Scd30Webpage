@@ -22,8 +22,8 @@ class Scd30Reading {
 }
 
 function renderApiLinks() {
-    const apiText = document.getElementById('apiText');
-    if (!apiText) {
+    const info = document.getElementById('info');
+    if (!info) {
         return;
     }
 
@@ -32,6 +32,7 @@ function renderApiLinks() {
     const port = window.location.port ? `:${window.location.port}` : '';
     const baseUrl = `${protocol}//${hostname}${port}`;
     const endpoints = [
+        '/debug/',
         '/cache/',
         '/cache/co2',
         '/cache/temperature',
@@ -49,11 +50,11 @@ function renderApiLinks() {
         })
         .join('');
 
-    apiText.innerHTML = `<p>API Endpoints</p><ul>${linksHtml}</ul>`;
+    info.innerHTML = `<p>API Endpoints</p><ul>${linksHtml}</ul>`;
 }
 
 async function initial() {
-    const errorText = document.getElementById('errorText');
+    const warnings = document.getElementById('warnings');
     const abort = new AbortController();
     const timeoutId = setTimeout(() => abort.abort(), 20 * 1000);
 
@@ -64,8 +65,7 @@ async function initial() {
         }
 
         const responseData = await response.json();
-        const data = Array.isArray(responseData.data) ? responseData.data : [];
-        const fetchedReadings = Array.isArray(data) ? data : [];
+        const fetchedReadings = Array.isArray(responseData) ? responseData : [];
         readingsCache.length = 0;
         for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
             const normalized = Scd30Reading.unwrap(reading);
@@ -80,13 +80,13 @@ async function initial() {
     catch (error) {
         if (error) {
             if(error.name === 'AbortError') {
-                errorText.textContent = 'Update timeout.';
+                warnings.textContent = 'Update timeout.';
             }
             else {
-                errorText.textContent = 'Update failed. ' + error;
+                warnings.textContent = 'Update failed. ' + error;
             }
         } else {
-            errorText.textContent = 'Update failed.';
+            warnings.textContent = 'Update failed.';
         }
         console.error('Error fetching data:', error);
         return null;
@@ -96,16 +96,20 @@ async function initial() {
 }
 
 async function update() {
-    let data = await updateData();
-    if (data === null) {
-        return;
+    const data = await updateData();
+    if (data !== null) {
+        updateTable(data);
+        updateChart(data);
     }
-    updateTable(data);
-    updateChart(data);
+
+    const debugData = await updateDebugData();
+    if (debugData !== null) {
+        updateDebug(debugData);
+    }
 }
 
 async function updateData() {
-    const errorText = document.getElementById('errorText');
+    const warnings = document.getElementById('warnings');
     const abort = new AbortController();
     const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
@@ -116,26 +120,26 @@ async function updateData() {
         }
 
         const responseData = await response.json();
-        const currentReading = Scd30Reading.unwrap(responseData.data);
+        const currentReading = Scd30Reading.unwrap(responseData);
         if (currentReading !== null) {
             readingsCache.push(currentReading);
             if (readingsCache.length > MAX_CACHED_VALUES) {
                 readingsCache.shift();
             }
         }
-        errorText.textContent = '';
+        warnings.textContent = '';
         return responseData;
     }
     catch (error) {
         if (error) {
             if(error.name === 'AbortError') {
-                errorText.textContent = 'Update timeout.';
+                warnings.textContent = 'Update timeout.';
             }
             else {
-                errorText.textContent = 'Update failed. ' + error;
+                warnings.textContent = 'Update failed. ' + error;
             }
         } else {
-            errorText.textContent = 'Update failed.';
+            warnings.textContent = 'Update failed.';
         }
         console.error('Error fetching data:', error);
         return null;
@@ -144,12 +148,41 @@ async function updateData() {
     }
 }
 
-function updateTable(response) {
-    const cells = document.querySelectorAll('tbody tr td:nth-child(2)');// td:not(:first-child)');
-    let scd30Data = Scd30Reading.unwrap(response?.data);
-    if (scd30Data === null) {
-        scd30Data = Scd30Reading.unwrap(response);
+async function updateDebugData() {
+    const abort = new AbortController();
+    const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
+
+    try {
+        const response = await fetch('/debug/', { signal: abort.signal });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
+        return await response.json();
     }
+    catch (error) {
+        const warnings = document.getElementById('warnings');
+        warnings.textContent = 'Failed to fetch debug data.';
+        console.error('Error fetching debug data:', error);
+        return null;
+    } finally {
+        clearTimeout(timeoutId);
+    }
+}
+
+function updateDebug(response) {
+    const cells = document.querySelectorAll('#debug tbody tr td:nth-child(2)');
+    if (!cells || cells.length < 2) {
+        return;
+    }
+
+    cells[0].textContent = response?.rssi !== undefined ? response.rssi : 'N/A';
+    cells[1].textContent = response?.ram !== undefined ? response.ram : 'N/A';
+}
+
+function updateTable(response) {
+    const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');// td:not(:first-child)');
+    let scd30Data = Scd30Reading.unwrap(response);
     const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
     const lastReading = scd30Data !== null ? scd30Data : (hasReadings ? readingsCache[readingsCache.length - 1] : null);
     
@@ -192,8 +225,6 @@ function updateTable(response) {
     formatCo2Delta(cells[2], getCo2Delta(oneHourOffset));
     cells[3].textContent = Number.isFinite(lastReading?.temp) ? lastReading.temp.toFixed(1) : 'N/A';
     cells[4].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
-    cells[5].textContent = response.wifiRssi !== undefined ? response.wifiRssi : 'N/A';
-    cells[6].textContent = response.freeRam !== undefined ? response.freeRam : 'N/A';
 }
 
 function updateChart(data) {
@@ -300,5 +331,9 @@ function updateChart(data) {
 document.addEventListener('DOMContentLoaded', async () => {
     renderApiLinks();
     await initial();
+    const debugData = await updateDebugData();
+    if (debugData !== null) {
+        updateDebug(debugData);
+    }
     setInterval(update, UPDATE_INTERVAL);
 });

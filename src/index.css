@@ -27,8 +27,7 @@ body {
 }
 
 table {
-    min-width: 300px;
-    width: min(100%, 640px);
+    width: 100%;
 }
 
 tr:not(:first-child) {
@@ -44,7 +43,7 @@ td:first-child {
     background: var(--surface-2);
 }
 
-#table {
+.card {
     display: inline-block;
     vertical-align: top;
     padding: 8px;
@@ -53,29 +52,18 @@ td:first-child {
     background: var(--surface);
     box-sizing: border-box;
     box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
-}
-
-#chart {
-    display: inline-block;
-    vertical-align: top;
-    padding: 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    box-sizing: border-box;
-    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.08);
+    min-width: 320px;
 }
 
 #chart svg {
     color: var(--chart-line);
     max-width: 100%;
+    min-width: 640px;
+    min-height: 250px;
     height: auto;
 }
 
-#errorText {
-    display: inline-block;
-    vertical-align: top;
-    padding: 8px;
+#warnings {
     font-weight: 600;
     color: #E44;
     white-space: pre-wrap;

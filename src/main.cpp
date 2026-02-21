@@ -29,7 +29,7 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-void writeFloat(WiFiClient& client, float value) {
+static void writeFloat(WiFiClient& client, float value) {
   float rounded = roundf(value * 10.0f) / 10.0f;
   long integerPart = static_cast<long>(rounded);
   if (rounded == static_cast<float>(integerPart)) {
@@ -221,6 +221,7 @@ void writeJsonCurrentHumidity(WiFiClient& client);
 
 typedef void (*JsonSender)(WiFiClient&);
 void sendJson(WiFiClient& client, JsonSender method);
+void sendJsonDebug(WiFiClient& client);
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength);
 
@@ -294,6 +295,8 @@ void loopWebServer() {
           sendJson(client, writeJsonCurrentTemperature);
         } else if (path == "/current/humidity") {
           sendJson(client, writeJsonCurrentHumidity);
+        } else if (path == "/debug" || path == "/debug/") {
+          sendJsonDebug(client);
         } else {
           sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
         }
@@ -308,12 +311,15 @@ void loopWebServer() {
 
 void sendJson(WiFiClient& client, JsonSender method) {
   writeJsonHeader(client);
-  client.print(F("{\"wifiRssi\":"));
-  client.print(WiFi.RSSI());
-  client.print(F(",\"freeRam\":"));
-  client.print(freeRam());
-  client.print(F(",\"data\":"));
   method(client);
+}
+
+void sendJsonDebug(WiFiClient& client) {
+  writeJsonHeader(client);
+  client.print(F("{\"rssi\":"));
+  client.print(WiFi.RSSI());
+  client.print(F(",\"ram\":"));
+  client.print(freeRam());
   client.print('}');
 }
 
