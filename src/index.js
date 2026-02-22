@@ -19,21 +19,21 @@ function renderApiLinks() {
     const port = window.location.port ? `:${window.location.port}` : '';
     const baseUrl = `${protocol}//${hostname}${port}`;
     const endpoints = [
-        '/debug/',
-        '/cache/',
-        '/cache/co2',
-        '/cache/temperature',
-        '/cache/humidity',
-        '/current/',
-        '/current/co2',
-        '/current/temperature',
-        '/current/humidity'
+        { link: '/debug/', datatype: 'DebugInfo' },
+        { link: '/cache/', datatype: 'Scd30Reading[]' },
+        { link: '/cache/co2', datatype: 'uint16_t[]' },
+        { link: '/cache/temperature', datatype: 'float[]' },
+        { link: '/cache/humidity', datatype: 'float[]' },
+        { link: '/current/', datatype: 'Scd30Reading' },
+        { link: '/current/co2', datatype: 'uint16_t' },
+        { link: '/current/temperature', datatype: 'float' },
+        { link: '/current/humidity', datatype: 'float' }
     ];
 
     const linksRowsHtml = endpoints
         .map((endpoint) => {
-            const url = `${baseUrl}${endpoint}`;
-            return `<tr><td><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td></tr>`;
+            const url = `${baseUrl}${endpoint.link}`;
+            return `<tr><td><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td><td>${endpoint.datatype}</td></tr>`;
         })
         .join('');
     tbody.innerHTML = linksRowsHtml;
