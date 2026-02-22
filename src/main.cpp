@@ -7,6 +7,8 @@
 #include "index.html.generated.h"
 #include "index.css.generated.h"
 #include "index.js.generated.h"
+#include "Scd30Reading.js.generated.h"
+#include "DebugInfo.js.generated.h"
 #include "favicon.ico.generated.h"
 
 #include "../../secrets.h" // definitions for WIFI_SSID & WIFI_PASS
@@ -302,6 +304,10 @@ void loopWebServer() {
           sendGzipResponse(client, index_css_header, index_css_gz, index_css_gz_len);
         } else if (path == "/index.js") {
           sendGzipResponse(client, index_js_header, index_js_gz, index_js_gz_len);
+        } else if (path == "/Scd30Reading.js") {
+          sendGzipResponse(client, scd30_reading_js_header, scd30_reading_js_gz, scd30_reading_js_gz_len);
+        } else if (path == "/DebugInfo.js") {
+          sendGzipResponse(client, debug_info_js_header, debug_info_js_gz, debug_info_js_gz_len);
         } else if (path == "/favicon.ico") {
           sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
         } else if (path == "/cache" || path == "/cache/") {

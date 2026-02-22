@@ -4,12 +4,13 @@
 <meta http-equiv='content-type' content='text/html; charset=ascii' />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="/index.css">
-<script defer src="/index.js"></script>
+<script type="module" src="/index.js"></script>
 </head>
 <body>
     <div id="chart" class="card"></div>
 
     <div id="table" class="card">
+        <h3>SCD30</h3>
         <table><tbody>
         <tr><td>CO2</td><td></td></tr>
         <tr><td>CO2 &Delta; 1min</td><td></td></tr>
@@ -21,6 +22,7 @@
     </div>
 
     <div id="debug" class="card">
+        <h3>Debug</h3>
         <table><tbody>
         <tr><td>Signal strength</td><td></td></tr>
         <tr><td>Free RAM</td><td></td></tr>
@@ -28,7 +30,19 @@
         </tbody></table>
     </div>
 
-    <div id="info" class="card"></div>
+    <div id="api" class="card">
+        <h3>API</h3>
+        <table><tbody></tbody></table>
+        <h3>C++ Structs</h3>
+        <div>
+            <label for="scd30-struct">Scd30Reading</label>
+            <textarea id="scd30-struct" rows="5" readonly onfocus="this.select()"></textarea>
+        </div>
+        <div>
+            <label for="debug-struct">DebugInfo</label>
+            <textarea id="debug-struct" rows="5" readonly onfocus="this.select()"></textarea>
+        </div>
+    </div>
 
     <div id="warnings"></div>
 </body>

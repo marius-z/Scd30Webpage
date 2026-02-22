@@ -71,20 +71,23 @@ td:nth-child(2) {
     text-align: right;
 }
 
-#info pre {
-    margin: var(--padding) 0 0;
+#api textarea {
+    width: 100%;
     padding: var(--padding);
-    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 0.25rem;
-    overflow-x: auto;
+    border-radius: var(--padding);
+    box-sizing: border-box;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: monospace;
+    resize: none;
 }
 
 .card {
     flex: 1 1 fit-content;
     padding: var(--padding);
     border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    border-radius: var(--padding);
     background: var(--surface);
     box-sizing: border-box;
     box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);

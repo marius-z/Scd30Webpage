@@ -1,69 +1,16 @@
+import { Scd30Reading } from '/Scd30Reading.js';
+import { DebugInfo } from '/DebugInfo.js';
+
 const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 300;
 const readingsCache = [];
 
-class Scd30Reading {
-    constructor(co2, temperature, humidity) {
-        this.co2 = Number.isFinite(co2) ? co2 : 0;
-        this.temp = Number.isFinite(temperature) ? temperature : 0;
-        this.hum = Number.isFinite(humidity) ? humidity : 0;
-    }
-    static BINARY_SIZE = 2 + 4 + 4; // uint16 + float32 + float32
-    static _decode(view, offset) {
-        if (offset < 0 || offset + Scd30Reading.BINARY_SIZE > view.byteLength) {
-            return null;
-        }
-
-        const co2 = view.getUint16(offset, true);
-        const temperature = view.getFloat32(offset + 2, true);
-        const humidity = view.getFloat32(offset + 6, true);
-        return new Scd30Reading(co2, temperature, humidity);
-    }
-    static decodeOne(buffer) {
-        const view = new DataView(buffer);
-        return Scd30Reading._decode(view, 0);
-    }
-    static decodeArray(buffer) {
-        const view = new DataView(buffer);
-        const decoded = [];
-
-        for (let offset = 0; offset + Scd30Reading.BINARY_SIZE <= view.byteLength; offset += Scd30Reading.BINARY_SIZE) {
-            const reading = Scd30Reading._decode(view, offset);
-            if (reading !== null) {
-                decoded.push(reading);
-            }
-        }
-
-        return decoded;
-    }
-}
-
-class DebugInfo {
-    constructor(rssi, ram, uptimeMs) {
-        this.rssi = Number.isFinite(rssi) ? rssi : 0;
-        this.ram = Number.isFinite(ram) ? ram : 0;
-        this.uptimeMs = Number.isFinite(uptimeMs) ? uptimeMs : 0;
-    }
-    static BINARY_SIZE = 12; // int32 + int32 + uint32
-    static _decode(view, offset) {
-        if (offset < 0 || offset + DebugInfo.BINARY_SIZE > view.byteLength) {
-            return null;
-        }
-
-        const rssi = view.getInt32(offset, true);
-        const ram = view.getInt32(offset + 4, true);
-        const uptimeMs = view.getUint32(offset + 8, true);
-        return new DebugInfo(rssi, ram, uptimeMs);
-    }
-    static decodeOne(buffer) {
-        const view = new DataView(buffer);
-        return DebugInfo._decode(view, 0);
-    }
-}
-
 function renderApiLinks() {
-    const info = document.getElementById('info');
-    if (!info) {
+    const root = document.getElementById('api');
+    const tbody = root.querySelector('table tbody');
+    const scd30Textarea = root.querySelector('#scd30-struct');
+    const debugTextarea = root.querySelector('#debug-struct');
+    if (!root) {
         return;
     }
 
@@ -89,22 +36,30 @@ function renderApiLinks() {
             return `<tr><td><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td></tr>`;
         })
         .join('');
+    tbody.innerHTML = linksRowsHtml;
 
-        const structsHtml = [
-                'struct Scd30Reading {',
-                '  uint16_t co2;',
-                '  float temp;',
-                '  float hum;',
-                '};',
-                '',
-                'struct DebugInfo {',
-                '  int32_t rssi;',
-                '  int32_t ram;',
-                '  uint32_t uptimeMs;',
-                '};'
-        ].join('\n');
+    const scd30Lines = [
+        'struct Scd30Reading {',
+        '  uint16_t co2;',
+        '  float temp;',
+        '  float hum;',
+        '};'
+    ];
+    const debugLines = [
+        'struct DebugInfo {',
+        '  int32_t rssi;',
+        '  int32_t ram;',
+        '  uint32_t uptimeMs;',
+        '};'
+    ];
 
-    info.innerHTML = `<p>API Endpoints</p><table><tbody>${linksRowsHtml}</tbody></table><p>C++ Structs</p><pre>${structsHtml}</pre>`;
+    const scd30Text = scd30Lines.join('\n');
+    const debugText = debugLines.join('\n');
+
+    scd30Textarea.setAttribute('lines', scd30Lines.length);
+    debugTextarea.setAttribute('lines', debugLines.length);
+    scd30Textarea.value = scd30Text;
+    debugTextarea.value = debugText;
 }
 
 async function initial() {

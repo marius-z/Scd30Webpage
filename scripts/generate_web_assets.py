@@ -300,6 +300,10 @@ source_html = source_dir / "index.html"
 output_html = output_dir / "index.html.generated.h"
 source_js = source_dir / "index.js"
 output_js = output_dir / "index.js.generated.h"
+source_scd30_reading_js = source_dir / "Scd30Reading.js"
+output_scd30_reading_js = output_dir / "Scd30Reading.js.generated.h"
+source_debug_info_js = source_dir / "DebugInfo.js"
+output_debug_info_js = output_dir / "DebugInfo.js.generated.h"
 source_css = source_dir / "index.css"
 output_css = output_dir / "index.css.generated.h"
 source_favicon = source_dir / "favicon.ico"
@@ -307,5 +311,7 @@ output_favicon = output_dir / "favicon.ico.generated.h"
 
 generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
 generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+generate_asset_header(source_scd30_reading_js, output_scd30_reading_js, "scd30_reading_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+generate_asset_header(source_debug_info_js, output_debug_info_js, "debug_info_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
 generate_asset_header(source_css, output_css, "index_css", "text/css; charset=utf-8")
 generate_asset_header(source_favicon, output_favicon, "favicon_ico", "image/x-icon")
