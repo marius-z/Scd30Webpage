@@ -9,7 +9,7 @@ class Scd30Reading {
         this.hum = Number.isFinite(humidity) ? humidity : 0;
     }
     static BINARY_SIZE = 2 + 4 + 4; // uint16 + float32 + float32
-    static decode(view, offset) {
+    static _decode(view, offset) {
         if (offset < 0 || offset + Scd30Reading.BINARY_SIZE > view.byteLength) {
             return null;
         }
@@ -18,6 +18,23 @@ class Scd30Reading {
         const temperature = view.getFloat32(offset + 2, true);
         const humidity = view.getFloat32(offset + 6, true);
         return new Scd30Reading(co2, temperature, humidity);
+    }
+    static decodeOne(buffer) {
+        const view = new DataView(buffer);
+        return Scd30Reading._decode(view, 0);
+    }
+    static decodeArray(buffer) {
+        const view = new DataView(buffer);
+        const decoded = [];
+
+        for (let offset = 0; offset + Scd30Reading.BINARY_SIZE <= view.byteLength; offset += Scd30Reading.BINARY_SIZE) {
+            const reading = Scd30Reading._decode(view, offset);
+            if (reading !== null) {
+                decoded.push(reading);
+            }
+        }
+
+        return decoded;
     }
 }
 
@@ -28,7 +45,7 @@ class DebugInfo {
         this.uptimeMs = Number.isFinite(uptimeMs) ? uptimeMs : 0;
     }
     static BINARY_SIZE = 12; // int32 + int32 + uint32
-    static decode(view, offset) {
+    static _decode(view, offset) {
         if (offset < 0 || offset + DebugInfo.BINARY_SIZE > view.byteLength) {
             return null;
         }
@@ -38,30 +55,10 @@ class DebugInfo {
         const uptimeMs = view.getUint32(offset + 8, true);
         return new DebugInfo(rssi, ram, uptimeMs);
     }
-}
-
-function decodeReadingsArray(buffer) {
-    const view = new DataView(buffer);
-    const decoded = [];
-
-    for (let offset = 0; offset + Scd30Reading.BINARY_SIZE <= view.byteLength; offset += Scd30Reading.BINARY_SIZE) {
-        const reading = Scd30Reading.decode(view, offset);
-        if (reading !== null) {
-            decoded.push(reading);
-        }
+    static decodeOne(buffer) {
+        const view = new DataView(buffer);
+        return DebugInfo._decode(view, 0);
     }
-
-    return decoded;
-}
-
-function decodeReading(buffer) {
-    const view = new DataView(buffer);
-    return Scd30Reading.decode(view, 0);
-}
-
-function decodeDebug(buffer) {
-    const view = new DataView(buffer);
-    return DebugInfo.decode(view, 0);
 }
 
 function renderApiLinks() {
@@ -86,14 +83,28 @@ function renderApiLinks() {
         '/current/humidity'
     ];
 
-    const linksHtml = endpoints
+    const linksRowsHtml = endpoints
         .map((endpoint) => {
             const url = `${baseUrl}${endpoint}`;
-            return `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></li>`;
+            return `<tr><td><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td></tr>`;
         })
         .join('');
 
-    info.innerHTML = `<p>API Endpoints</p><ul>${linksHtml}</ul>`;
+        const structsHtml = [
+                'struct Scd30Reading {',
+                '  uint16_t co2;',
+                '  float temp;',
+                '  float hum;',
+                '};',
+                '',
+                'struct DebugInfo {',
+                '  int32_t rssi;',
+                '  int32_t ram;',
+                '  uint32_t uptimeMs;',
+                '};'
+        ].join('\n');
+
+    info.innerHTML = `<p>API Endpoints</p><table><tbody>${linksRowsHtml}</tbody></table><p>C++ Structs</p><pre>${structsHtml}</pre>`;
 }
 
 async function initial() {
@@ -108,7 +119,7 @@ async function initial() {
         }
 
         const responseData = await response.arrayBuffer();
-        const fetchedReadings = decodeReadingsArray(responseData);
+        const fetchedReadings = Scd30Reading.decodeArray(responseData);
         readingsCache.length = 0;
         for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
             readingsCache.push(reading);
@@ -160,7 +171,7 @@ async function updateData() {
         }
 
         const responseData = await response.arrayBuffer();
-        const currentReading = decodeReading(responseData);
+        const currentReading = Scd30Reading.decodeArray(responseData)[0] || null;
         if (currentReading !== null) {
             readingsCache.push(currentReading);
             if (readingsCache.length > MAX_CACHED_VALUES) {
@@ -199,7 +210,7 @@ async function updateDebugData() {
         }
 
         const responseData = await response.arrayBuffer();
-        return decodeDebug(responseData);
+        return DebugInfo.decodeOne(responseData);
     }
     catch (error) {
         const warnings = document.getElementById('warnings');
@@ -209,6 +220,14 @@ async function updateDebugData() {
     } finally {
         clearTimeout(timeoutId);
     }
+}
+
+function withUnit(value, unit) {
+    return typeof value === 'string'
+        ? `${value} ${unit}`
+        : Number.isFinite(value)
+            ? `${value} ${unit}`
+            : 'N/A';
 }
 
 function updateDebug(response) {
@@ -235,8 +254,8 @@ function updateDebug(response) {
         return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
     }
 
-    cells[0].textContent = response?.rssi !== undefined ? response.rssi : 'N/A';
-    cells[1].textContent = response?.ram !== undefined ? response.ram : 'N/A';
+    cells[0].textContent = withUnit(response?.rssi, 'dBm');
+    cells[1].textContent = withUnit(response?.ram, 'B');
     cells[2].textContent = formatUptime(response?.uptimeMs);
 }
 
@@ -262,30 +281,29 @@ function updateTable() {
         return Math.round(lastReading.co2 - previous);
     }
 
-    function formatCo2Delta(cell, delta) {
+    function formatCo2Delta(cell, delta, unit = '') {
         if (!Number.isFinite(delta)) {
             cell.style.color = 'inherit';
             cell.textContent = 'N/A';
-            return;
         }
-        if (delta > 0) {
+        else if (delta > 0) {
             cell.style.color = '#E88';
-            cell.textContent = `+${delta}`;
+            cell.textContent = `+${delta} ${unit}`;
         } else if (delta < 0) {
             cell.style.color = '#8E8';
-            cell.textContent = `${delta}`;
+            cell.textContent = `${delta} ${unit}`;
         } else {
             cell.style.color = 'inherit';
-            cell.textContent = '0';
+            cell.textContent = `0 ${unit}`;
         }
     }
 
-    cells[0].textContent = Number.isFinite(lastReading?.co2) ? lastReading.co2 : 'N/A';
-    formatCo2Delta(cells[1], getCo2Delta(oneMinuteOffset));
-    formatCo2Delta(cells[2], getCo2Delta(tenMinuteOffset));
-    formatCo2Delta(cells[3], getCo2Delta(oneHourOffset));
-    cells[4].textContent = Number.isFinite(lastReading?.temp) ? lastReading.temp.toFixed(1) : 'N/A';
-    cells[5].textContent = Number.isFinite(lastReading?.hum) ? lastReading.hum.toFixed(1) : 'N/A';
+    cells[0].textContent = withUnit(lastReading?.co2, 'ppm');
+    formatCo2Delta(cells[1], getCo2Delta(oneMinuteOffset), 'ppm');
+    formatCo2Delta(cells[2], getCo2Delta(tenMinuteOffset), 'ppm');
+    formatCo2Delta(cells[3], getCo2Delta(oneHourOffset), 'ppm');
+    cells[4].textContent = withUnit(lastReading?.temp?.toFixed(1), '°C');
+    cells[5].textContent = withUnit(lastReading?.hum?.toFixed(1), '%');
 }
 
 function updateChart() {
@@ -297,8 +315,8 @@ function updateChart() {
     const co2Values = readingsCache.map((reading) => reading.co2);
     const tempValues = readingsCache.map((reading) => reading.temp);
 
-    const width = 640;
-    const height = 250;
+    const width = 800;
+    const height = 300;
     const plotTop = 8;
     const plotBottom = height - 30;
     const plotHeight = plotBottom - plotTop;
@@ -399,7 +417,7 @@ function updateChart() {
         if (tick === co2Min || tick === co2Max) {
             yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
         }
-        yMarks += `<text x="${plotLeft - 10}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}ppm</text>`;
+        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}</text>`;
     }
 
     function getNiceStep(value) {

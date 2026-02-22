@@ -18,6 +18,12 @@
         --border: #333;
         --chart-line: #8EF;
     }
+    :link {
+        color: #6CF;
+    }
+    :visited {
+        color: #C6F;
+    }
 }
 
 @media (resolution > 2dppx) or ((width < 30rem) or (height < 30rem)) {
@@ -61,8 +67,17 @@ td {
     background: var(--surface-2);
 }
 
-td:last-child {
+td:nth-child(2) {
     text-align: right;
+}
+
+#info pre {
+    margin: var(--padding) 0 0;
+    padding: var(--padding);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 0.25rem;
+    overflow-x: auto;
 }
 
 .card {
