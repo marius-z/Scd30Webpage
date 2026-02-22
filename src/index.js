@@ -19,15 +19,17 @@ function renderApiLinks() {
     const port = window.location.port ? `:${window.location.port}` : '';
     const baseUrl = `${protocol}//${hostname}${port}`;
     const endpoints = [
-        { link: '/debug/', datatype: 'DebugInfo' },
-        { link: '/cache/', datatype: 'Scd30Reading[]' },
-        { link: '/cache/co2', datatype: 'uint16_t[]' },
-        { link: '/cache/temperature', datatype: 'float[]' },
-        { link: '/cache/humidity', datatype: 'float[]' },
-        { link: '/current/', datatype: 'Scd30Reading' },
-        { link: '/current/co2', datatype: 'uint16_t' },
-        { link: '/current/temperature', datatype: 'float' },
-        { link: '/current/humidity', datatype: 'float' }
+        { link: '/debug/', datatype: 'DebugInfo (🔢 Binary)' },
+        { link: '/cache/', datatype: 'Scd30Reading[] (🔢 Binary)' },
+        { link: '/cache/json', datatype: 'Scd30Reading[] (🗎 JSON)' },
+        { link: '/cache/co2', datatype: 'uint16_t[] (🔢 Binary)' },
+        { link: '/cache/temperature', datatype: 'float[] (🔢 Binary)' },
+        { link: '/cache/humidity', datatype: 'float[] (🔢 Binary)' },
+        { link: '/current/', datatype: 'Scd30Reading (🔢 Binary)' },
+        { link: '/current/json', datatype: 'Scd30Reading (🗎 JSON)' },
+        { link: '/current/co2', datatype: 'uint16_t (🔢 Binary)' },
+        { link: '/current/temperature', datatype: 'float (🔢 Binary)' },
+        { link: '/current/humidity', datatype: 'float (🔢 Binary)' }
     ];
 
     const linksRowsHtml = endpoints

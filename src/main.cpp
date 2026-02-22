@@ -245,10 +245,15 @@ void writeBinaryCurrent(WiFiClient& client);
 void writeBinaryCurrentCo2(WiFiClient& client);
 void writeBinaryCurrentTemperature(WiFiClient& client);
 void writeBinaryCurrentHumidity(WiFiClient& client);
-
 typedef void (*BinaryWriter)(WiFiClient&);
 void sendBinary(WiFiClient& client, BinaryWriter method);
 void sendBinaryDebug(WiFiClient& client);
+
+void writeJsonHeader(WiFiClient& client);
+void writeJsonCache(WiFiClient& client);
+void writeJsonCurrent(WiFiClient& client);
+typedef void (*JsonWriter)(WiFiClient&);
+void sendJson(WiFiClient& client, JsonWriter method);
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders = "");
 void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength);
 
@@ -312,6 +317,8 @@ void loopWebServer() {
           sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
         } else if (path == "/cache" || path == "/cache/") {
           sendBinary(client, writeBinaryCache);
+        } else if (path == "/cache/json" || path == "/cache/json/") {
+          sendJson(client, writeJsonCache);
         } else if (path == "/cache/co2") {
           sendBinary(client, writeBinaryCacheCo2);
         } else if (path == "/cache/temperature") {
@@ -320,6 +327,8 @@ void loopWebServer() {
           sendBinary(client, writeBinaryCacheHumidity);
         } else if (path == "/current" || path == "/current/") {
           sendBinary(client, writeBinaryCurrent);
+        } else if (path == "/current/json" || path == "/current/json/") {
+          sendJson(client, writeJsonCurrent);
         } else if (path == "/current/co2") {
           sendBinary(client, writeBinaryCurrentCo2);
         } else if (path == "/current/temperature") {
@@ -345,6 +354,11 @@ void sendBinary(WiFiClient& client, BinaryWriter method) {
   method(client);
 }
 
+void sendJson(WiFiClient& client, JsonWriter method) {
+  writeJsonHeader(client);
+  method(client);
+}
+
 void sendBinaryDebug(WiFiClient& client) {
   writeBinaryHeader(client);
   DebugInfo debugInfo = {WiFi.RSSI(), freeRam(), millis()};
@@ -354,6 +368,13 @@ void sendBinaryDebug(WiFiClient& client) {
 void writeBinaryHeader(WiFiClient& client) {
   client.println(F("HTTP/1.1 200 OK"));
   client.println(F("Content-Type: application/octet-stream"));
+  client.println(F("Connection: close"));
+  client.println();
+}
+
+void writeJsonHeader(WiFiClient& client) {
+  client.println(F("HTTP/1.1 200 OK"));
+  client.println(F("Content-Type: application/json"));
   client.println(F("Connection: close"));
   client.println();
 }
@@ -389,6 +410,23 @@ void writeBinaryCacheHumidity(WiFiClient& client) {
 void writeBinaryCurrent(WiFiClient& client) {
   readings[(readingIndex + READING_CACHE_SIZE - 1) % READING_CACHE_SIZE]
     .WriteBinary(client);
+}
+
+void writeJsonCache(WiFiClient& client) {
+  client.print("[");
+  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
+    if (i > readingIndex) {
+      client.print(",");
+    }
+    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    reading.WriteJson(client);
+  }
+  client.print("]");
+}
+
+void writeJsonCurrent(WiFiClient& client) {
+  Scd30Reading currentReading = {lastCo2, lastTemperature, lastHumidity};
+  currentReading.WriteJson(client);
 }
 
 void writeBinaryCurrentCo2(WiFiClient& client) {
