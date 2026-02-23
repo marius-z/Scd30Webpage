@@ -1,5 +1,5 @@
-import { Scd30Reading } from '/Scd30Reading.js';
-import { DebugInfo } from '/DebugInfo.js';
+import { Scd30Data } from '/Scd30Data.js';
+import { DebugData } from '/DebugData.js';
 
 const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 300;
@@ -19,14 +19,14 @@ function renderApiLinks() {
     const port = window.location.port ? `:${window.location.port}` : '';
     const baseUrl = `${protocol}//${hostname}${port}`;
     const endpoints = [
-        { link: '/debug/', datatype: 'DebugInfo (🔢 Binary)' },
-        { link: '/cache/', datatype: 'Scd30Reading[] (🔢 Binary)' },
-        { link: '/cache/json', datatype: 'Scd30Reading[] (🗎 JSON)' },
+        { link: '/debug/', datatype: 'DebugData (🔢 Binary)' },
+        { link: '/cache/', datatype: 'Scd30Data[] (🔢 Binary)' },
+        { link: '/cache/json', datatype: 'Scd30Data[] (🗎 JSON)' },
         { link: '/cache/co2', datatype: 'uint16_t[] (🔢 Binary)' },
         { link: '/cache/temperature', datatype: 'float[] (🔢 Binary)' },
         { link: '/cache/humidity', datatype: 'float[] (🔢 Binary)' },
-        { link: '/current/', datatype: 'Scd30Reading (🔢 Binary)' },
-        { link: '/current/json', datatype: 'Scd30Reading (🗎 JSON)' },
+        { link: '/current/', datatype: 'Scd30Data (🔢 Binary)' },
+        { link: '/current/json', datatype: 'Scd30Data (🗎 JSON)' },
         { link: '/current/co2', datatype: 'uint16_t (🔢 Binary)' },
         { link: '/current/temperature', datatype: 'float (🔢 Binary)' },
         { link: '/current/humidity', datatype: 'float (🔢 Binary)' }
@@ -41,14 +41,14 @@ function renderApiLinks() {
     tbody.innerHTML = linksRowsHtml;
 
     const scd30Lines = [
-        'struct Scd30Reading {',
+        'struct Scd30Data {',
         '  uint16_t co2;',
         '  float temp;',
         '  float hum;',
         '};'
     ];
     const debugLines = [
-        'struct DebugInfo {',
+        'struct DebugData {',
         '  int32_t rssi;',
         '  int32_t ram;',
         '  uint32_t uptimeMs;',
@@ -76,7 +76,7 @@ async function initial() {
         }
 
         const responseData = await response.arrayBuffer();
-        const fetchedReadings = Scd30Reading.decodeArray(responseData);
+        const fetchedReadings = Scd30Data.decodeArray(responseData);
         readingsCache.length = 0;
         for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
             readingsCache.push(reading);
@@ -128,7 +128,7 @@ async function updateData() {
         }
 
         const responseData = await response.arrayBuffer();
-        const currentReading = Scd30Reading.decodeArray(responseData)[0] || null;
+        const currentReading = Scd30Data.decodeArray(responseData)[0] || null;
         if (currentReading !== null) {
             readingsCache.push(currentReading);
             if (readingsCache.length > MAX_CACHED_VALUES) {
@@ -167,7 +167,7 @@ async function updateDebugData() {
         }
 
         const responseData = await response.arrayBuffer();
-        return DebugInfo.decodeOne(responseData);
+        return DebugData.decodeOne(responseData);
     }
     catch (error) {
         const warnings = document.getElementById('warnings');

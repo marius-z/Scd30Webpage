@@ -7,8 +7,8 @@
 #include "index.html.generated.h"
 #include "index.css.generated.h"
 #include "index.js.generated.h"
-#include "Scd30Reading.js.generated.h"
-#include "DebugInfo.js.generated.h"
+#include "Scd30Data.js.generated.h"
+#include "DebugData.js.generated.h"
 #include "favicon.ico.generated.h"
 
 #include "../../secrets.h" // definitions for WIFI_SSID & WIFI_PASS
@@ -31,17 +31,8 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-static void writeRoundedFloat(WiFiClient& client, float value) {
-  float rounded = roundf(value * 10.0f) / 10.0f;
-  long integerPart = static_cast<long>(rounded);
-  if (rounded == static_cast<float>(integerPart)) {
-    client.print(integerPart);
-  } else {
-    client.print(rounded, 1);
-  }
-}
 
-struct Scd30Reading {
+struct Scd30Data {
   uint16_t co2;
   float temp;
   float hum;
@@ -50,9 +41,9 @@ struct Scd30Reading {
       client.print("{\"co2\":");
       client.print(co2);
       client.print(",\"temp\":");
-      writeRoundedFloat(client, temp);
+      client.print(temp, 1);
       client.print(",\"hum\":");
-      writeRoundedFloat(client, hum);
+      client.print(hum, 1);
       client.print("}");
     }
     void WriteBinary(WiFiClient& client) const {
@@ -62,7 +53,7 @@ struct Scd30Reading {
     }
 };
 
-struct DebugInfo {
+struct DebugData {
   int32_t rssi;
   int32_t ram;
   uint32_t uptimeMs;
@@ -93,7 +84,7 @@ ulong lastRead = 0;
 uint16_t lastCo2 = 0;
 float lastTemperature = 0;
 float lastHumidity = 0;
-Scd30Reading readings[READING_CACHE_SIZE];
+Scd30Data readings[READING_CACHE_SIZE];
 size_t readingIndex = 0;
 
 WiFiServer server(80);
@@ -227,7 +218,7 @@ void loopScd30() {
       lastTemperature = scd30.getTemperature();
       lastHumidity = scd30.getHumidity();
 
-      Scd30Reading reading = {lastCo2, lastTemperature, lastHumidity};
+      Scd30Data reading = {lastCo2, lastTemperature, lastHumidity};
       readings[readingIndex] = reading;
       readingIndex = (readingIndex + 1) % READING_CACHE_SIZE;
     }
@@ -309,9 +300,9 @@ void loopWebServer() {
           sendGzipResponse(client, index_css_header, index_css_gz, index_css_gz_len);
         } else if (path == "/index.js") {
           sendGzipResponse(client, index_js_header, index_js_gz, index_js_gz_len);
-        } else if (path == "/Scd30Reading.js") {
+        } else if (path == "/Scd30Data.js") {
           sendGzipResponse(client, scd30_reading_js_header, scd30_reading_js_gz, scd30_reading_js_gz_len);
-        } else if (path == "/DebugInfo.js") {
+        } else if (path == "/DebugData.js") {
           sendGzipResponse(client, debug_info_js_header, debug_info_js_gz, debug_info_js_gz_len);
         } else if (path == "/favicon.ico") {
           sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
@@ -361,7 +352,7 @@ void sendJson(WiFiClient& client, JsonWriter method) {
 
 void sendBinaryDebug(WiFiClient& client) {
   writeBinaryHeader(client);
-  DebugInfo debugInfo = {WiFi.RSSI(), freeRam(), millis()};
+  DebugData debugInfo = {WiFi.RSSI(), freeRam(), millis()};
   debugInfo.WriteBinary(client);
 }
 
@@ -381,28 +372,28 @@ void writeJsonHeader(WiFiClient& client) {
 
 void writeBinaryCache(WiFiClient& client) {
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
     reading.WriteBinary(client);
   }
 }
 
 void writeBinaryCacheCo2(WiFiClient& client) {
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.co2), sizeof(reading.co2));
   }
 }
 
 void writeBinaryCacheTemperature(WiFiClient& client) {
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.temp), sizeof(reading.temp));
   }
 }
 
 void writeBinaryCacheHumidity(WiFiClient& client) {
   for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.hum), sizeof(reading.hum));
   }
 }
@@ -418,14 +409,14 @@ void writeJsonCache(WiFiClient& client) {
     if (i > readingIndex) {
       client.print(",");
     }
-    const Scd30Reading& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
     reading.WriteJson(client);
   }
   client.print("]");
 }
 
 void writeJsonCurrent(WiFiClient& client) {
-  Scd30Reading currentReading = {lastCo2, lastTemperature, lastHumidity};
+  Scd30Data currentReading = {lastCo2, lastTemperature, lastHumidity};
   currentReading.WriteJson(client);
 }
 
