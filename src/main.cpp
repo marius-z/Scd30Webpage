@@ -403,5 +403,20 @@ void sendHttpResponse(WiFiClient& client, const String& statusLine, const String
 
 void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, const uint8_t* content, size_t contentLength) {
   client.println(header);
-  client.write(content, contentLength);
+  //client.write(content, contentLength);
+  //instead write in chunks to avoid files getting corrupted
+  constexpr size_t WRITE_CHUNK_SIZE = 512;
+  size_t offset = 0;
+  while (offset < contentLength) {
+    size_t chunkSize = contentLength - offset;
+    if (chunkSize > WRITE_CHUNK_SIZE) {
+      chunkSize = WRITE_CHUNK_SIZE;
+    }
+
+    const size_t written = client.write(content + offset, chunkSize);
+    if (written == 0) {
+      break;
+    }
+    offset += written;
+  }
 }
