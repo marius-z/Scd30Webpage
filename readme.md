@@ -11,9 +11,11 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
   - 1-day cache with 1 reading every minute (14 KB)
 - Web server
   - Serves gzipped wwwroot files
-  - Serves API/AJAX requests
-- Web App
-  - Continuously requests updates to refresh the display
+  - Web Api
+    - binary enpoints for current/, cache/ and debug/
+    - json endpoints for current/ and  cache/(experimental)
+  - Web App
+    - Continuously requests updates to refresh the display
 - Asset pre-build via Python script
 
 
@@ -59,6 +61,8 @@ If you are not using PlatformIO:
 | `scripts/generate_web_assets.py` | Asset generation |
 | `include/` | Asset headers (generated) |
 
+## ISSUES:
+- JSON Cache Enpoint slow
 
 ## TODO:
 - use terser or another transformer for the pre-build step
