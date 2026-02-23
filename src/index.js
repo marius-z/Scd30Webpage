@@ -2,7 +2,7 @@ import { Scd30Data } from '/Scd30Data.js';
 import { DebugData } from '/DebugData.js';
 
 const UPDATE_INTERVAL = 60 * 1000;
-const MAX_CACHED_VALUES = 300;
+const MAX_CACHED_VALUES = 24*60;
 const readingsCache = [];
 
 function renderApiLinks() {

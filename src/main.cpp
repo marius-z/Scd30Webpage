@@ -2,6 +2,7 @@
 #include <WiFiNINA.h>
 #include "SparkFun_SCD30_Arduino_Library.h"
 #include <unistd.h>
+#include <string.h>
 
 #include "index.html.generated.h"
 #include "index.css.generated.h"
@@ -34,7 +35,7 @@ int freeRam() {
 
 const ulong DEBUG_INTERVAL = 30 * 1000;
 const ulong SCD30_INTERVAL = 60 * 1000;
-const size_t READING_CACHE_SIZE = 480;
+const size_t READING_CACHE_SIZE = 24*60;
 
 // Data
 
@@ -198,83 +199,93 @@ void sendGzipResponse(WiFiClient& client, const __FlashStringHelper* header, con
 
 void loopWebServer() {
   WiFiClient client = server.available();
-  if (client) {
-    String requestLine = "";
-    String currentLine = "";
-    bool hasRequestLine = false;
+  if (!client) {
+    return;
+  }
 
-    while (client.connected()) {
-      if (client.available()) {
-        char requestChar = client.read();
+  constexpr size_t REQUEST_MAX = 256;
+  char request[REQUEST_MAX];
+  size_t requestLen = 0;
+  bool isValidRequest = false;
 
-        if (requestChar == '\n') {
-          if (currentLine.length() == 0) {
-            break;
-          }
+  while (client.connected()) {
+    if (!client.available()) {
+      continue;
+    }
 
-          if (currentLine.endsWith("\r")) {
-            currentLine.remove(currentLine.length() - 1);
-          }
+    char c = static_cast<char>(client.read());
+    if (c == '\r') {
+      continue;
+    }
+    else if (c == '\n' || c == '\0') {
+      request[requestLen] = '\0';
+      isValidRequest = (requestLen > 0);
+      break;
+    }
 
-          if (!hasRequestLine) {
-            requestLine = currentLine;
-            DBG_PRINTLN(requestLine);
-            hasRequestLine = true;
-            break; // Only Request line is needed, rest of the headers are ignored
-          }
+    if (requestLen < (REQUEST_MAX - 1)) {
+      request[requestLen] = c;
+      requestLen++;
+    }
+    else if(requestLen == (REQUEST_MAX - 1)) {
+      request[requestLen] = '\0';
+      isValidRequest = false;
+      break;
+    }
+  }
 
-          currentLine = "";
-        } else {
-          currentLine += requestChar;
-        }
+  if (isValidRequest) {
+    DBG_PRINTLN(request);
+
+    char* method = request;
+    char* firstSpace = strchr(request, ' ');
+    char* path = nullptr;
+
+    if (firstSpace != nullptr) {
+      *firstSpace = '\0';
+      path = firstSpace + 1;
+
+      char* secondSpace = strchr(path, ' ');
+      if (secondSpace != nullptr) {
+        *secondSpace = '\0';
       }
     }
 
-    if (hasRequestLine) {
-      int firstSpace = requestLine.indexOf(' ');
-      int secondSpace = requestLine.indexOf(' ', firstSpace + 1);
-
-      String method = "";
-      String path = "";
-      if (firstSpace > 0 && secondSpace > firstSpace) {
-        method = requestLine.substring(0, firstSpace);
-        path = requestLine.substring(firstSpace + 1, secondSpace);
-      }
-
-      if (method == "GET") {
-        if (path == "/") {
+    if (path != nullptr) {
+      if (strcmp(method, "GET") == 0) {
+        if (strcmp(path, "/") == 0) {
           sendGzipResponse(client, index_html_header, index_html_gz, index_html_gz_len);
-        } else if (path == "/index.css") {
+        } else if (strcmp(path, "/index.css") == 0) {
           sendGzipResponse(client, index_css_header, index_css_gz, index_css_gz_len);
-        } else if (path == "/index.js") {
+        } else if (strcmp(path, "/index.js") == 0) {
           sendGzipResponse(client, index_js_header, index_js_gz, index_js_gz_len);
-        } else if (path == "/Scd30Data.js") {
+        } else if (strcmp(path, "/Scd30Data.js") == 0) {
           sendGzipResponse(client, scd30_reading_js_header, scd30_reading_js_gz, scd30_reading_js_gz_len);
-        } else if (path == "/DebugData.js") {
+        } else if (strcmp(path, "/DebugData.js") == 0) {
           sendGzipResponse(client, debug_info_js_header, debug_info_js_gz, debug_info_js_gz_len);
-        } else if (path == "/favicon.ico") {
+        } else if (strcmp(path, "/favicon.ico") == 0) {
           sendGzipResponse(client, favicon_ico_header, favicon_ico_gz, favicon_ico_gz_len);
-        } else if (path == "/cache" || path == "/cache/") {
+        } else if (strcmp(path, "/cache") == 0 || strcmp(path, "/cache/") == 0) {
           sendBinary(client, writeBinaryCache);
-        } else if (path == "/cache/json" || path == "/cache/json/") {
+        } else if (strcmp(path, "/cache/json") == 0 || strcmp(path, "/cache/json/") == 0) {
           sendJson(client, writeJsonCache);
-        } else if (path == "/cache/co2") {
+        } else if (strcmp(path, "/cache/co2") == 0) {
           sendBinary(client, writeBinaryCacheCo2);
-        } else if (path == "/cache/temperature") {
+        } else if (strcmp(path, "/cache/temperature") == 0) {
           sendBinary(client, writeBinaryCacheTemperature);
-        } else if (path == "/cache/humidity") {
+        } else if (strcmp(path, "/cache/humidity") == 0) {
           sendBinary(client, writeBinaryCacheHumidity);
-        } else if (path == "/current" || path == "/current/") {
+        } else if (strcmp(path, "/current") == 0 || strcmp(path, "/current/") == 0) {
           sendBinary(client, writeBinaryCurrent);
-        } else if (path == "/current/json" || path == "/current/json/") {
+        } else if (strcmp(path, "/current/json") == 0 || strcmp(path, "/current/json/") == 0) {
           sendJson(client, writeJsonCurrent);
-        } else if (path == "/current/co2") {
+        } else if (strcmp(path, "/current/co2") == 0) {
           sendBinary(client, writeBinaryCurrentCo2);
-        } else if (path == "/current/temperature") {
+        } else if (strcmp(path, "/current/temperature") == 0) {
           sendBinary(client, writeBinaryCurrentTemperature);
-        } else if (path == "/current/humidity") {
+        } else if (strcmp(path, "/current/humidity") == 0) {
           sendBinary(client, writeBinaryCurrentHumidity);
-        } else if (path == "/debug" || path == "/debug/") {
+        } else if (strcmp(path, "/debug") == 0 || strcmp(path, "/debug/") == 0) {
           sendBinaryDebug(client);
         } else {
           sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
@@ -283,9 +294,9 @@ void loopWebServer() {
         sendHttpResponse(client, "HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
       }
     }
-
-    client.stop();
   }
+
+  client.stop();
 }
 
 void sendBinary(WiFiClient& client, BinaryWriter method) {
