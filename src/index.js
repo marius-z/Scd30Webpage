@@ -5,65 +5,6 @@ const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 24*60;
 const readingsCache = [];
 
-function renderApiLinks() {
-    const root = document.getElementById('api');
-    const tbody = root.querySelector('table tbody');
-    const scd30Textarea = root.querySelector('#scd30-struct');
-    const debugTextarea = root.querySelector('#debug-struct');
-    if (!root) {
-        return;
-    }
-
-    const protocol = window.location.protocol || 'http:';
-    const hostname = window.location.hostname || 'localhost';
-    const port = window.location.port ? `:${window.location.port}` : '';
-    const baseUrl = `${protocol}//${hostname}${port}`;
-    const endpoints = [
-        { link: '/debug/', datatype: 'DebugData (🔢 Binary)' },
-        { link: '/cache/', datatype: 'Scd30Data[] (🔢 Binary)' },
-        { link: '/cache/json', datatype: 'Scd30Data[] (🗎 JSON)' },
-        { link: '/cache/co2', datatype: 'uint16_t[] (🔢 Binary)' },
-        { link: '/cache/temperature', datatype: 'float[] (🔢 Binary)' },
-        { link: '/cache/humidity', datatype: 'float[] (🔢 Binary)' },
-        { link: '/current/', datatype: 'Scd30Data (🔢 Binary)' },
-        { link: '/current/json', datatype: 'Scd30Data (🗎 JSON)' },
-        { link: '/current/co2', datatype: 'uint16_t (🔢 Binary)' },
-        { link: '/current/temperature', datatype: 'float (🔢 Binary)' },
-        { link: '/current/humidity', datatype: 'float (🔢 Binary)' }
-    ];
-
-    const linksRowsHtml = endpoints
-        .map((endpoint) => {
-            const url = `${baseUrl}${endpoint.link}`;
-            return `<tr><td><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a></td><td>${endpoint.datatype}</td></tr>`;
-        })
-        .join('');
-    tbody.innerHTML = linksRowsHtml;
-
-    const scd30Lines = [
-        'struct Scd30Data {',
-        '  uint16_t co2;',
-        '  float temp;',
-        '  float hum;',
-        '};'
-    ];
-    const debugLines = [
-        'struct DebugData {',
-        '  int32_t rssi;',
-        '  int32_t ram;',
-        '  uint32_t uptimeMs;',
-        '};'
-    ];
-
-    const scd30Text = scd30Lines.join('\n');
-    const debugText = debugLines.join('\n');
-
-    scd30Textarea.setAttribute('lines', scd30Lines.length);
-    debugTextarea.setAttribute('lines', debugLines.length);
-    scd30Textarea.value = scd30Text;
-    debugTextarea.value = debugText;
-}
-
 async function initial() {
     const warnings = document.getElementById('warnings');
     const abort = new AbortController();
@@ -263,14 +204,32 @@ function updateTable() {
     cells[5].textContent = withUnit(lastReading?.hum?.toFixed(1), '%');
 }
 
+let chartHours = 12;
 function updateChart() {
     const chart = document.getElementById('chart');
     if (readingsCache.length <= 0) {
         chart.innerHTML = '';
         return;
     }
-    const co2Values = readingsCache.map((reading) => reading.co2);
-    const tempValues = readingsCache.map((reading) => reading.temp);
+
+    chart.onclick = () => {
+        if (chartHours === 24) {
+            chartHours = 12;
+        } else if (chartHours === 12) {
+            chartHours = 6;
+        } else if (chartHours === 6) {
+            chartHours = 3;
+        } else if (chartHours === 3) {
+            chartHours = 1;
+        } else {
+            chartHours = 24;
+        }
+        updateChart();
+    };
+    
+    const take = chartHours * 60;
+    const co2Values = readingsCache.slice(-take).map((reading) => reading.co2);
+    const tempValues = readingsCache.slice(-take).map((reading) => reading.temp);
 
     const width = 800;
     const height = 300;
@@ -289,7 +248,7 @@ function updateChart() {
     const co2Max = Math.max(co2Min + 100, Math.ceil(co2DataMax / 100) * 100);
     const co2Range = co2Max - co2Min;
 
-    const validTempValues = tempValues.filter((value) => Number.isFinite(value) && value > 0);
+    const validTempValues = tempValues.filter((value) => Number.isFinite(value) && value != 0);
     const tempDataMin = validTempValues.length > 0 ? Math.min(...validTempValues) : 0;
     const tempDataMax = validTempValues.length > 0 ? Math.max(...validTempValues) : 30;
     const tempYMin = Math.floor((tempDataMin - 1) * 2) / 2;
@@ -321,7 +280,7 @@ function updateChart() {
     const co2Points = buildSeriesPoints(co2Values, co2Min, co2Range);
     const tempPoints = buildSeriesPoints(tempValues, tempYMin, tempYRange);
 
-    const totalHours = (UPDATE_INTERVAL * MAX_CACHED_VALUES) / (1000 * 60 * 60);
+    const totalHours = chartHours;//(UPDATE_INTERVAL * MAX_CACHED_VALUES) / (1000 * 60 * 60);
     let hourMarks = '';
     for (let hour = 0; hour <= totalHours; hour++) {
         const x = plotLeft + (hour / totalHours) * plotWidth;
@@ -374,7 +333,7 @@ function updateChart() {
         if (tick === co2Min || tick === co2Max) {
             yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
         }
-        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="${getPpmColor(tick)}">${tick}</text>`;
+        yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="red">${tick}</text>`;
     }
 
     function getNiceStep(value) {
@@ -434,6 +393,7 @@ function updateChart() {
         tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" font-size="12" fill="orange">${tick.toFixed(1)}°C</text>`;
     }
 
+    const title = `<title>CO₂ and Temperature over the last ${chartHours} hour${chartHours > 1 ? 's' : ''}\nClick to change time frame.</title>`;
     const axis = `<line x1="${plotLeft}" y1="${axisY}" x2="${plotRight}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.6" />`;
     const leftAxis = `<line x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
     const rightAxis = `<line x1="${plotRight}" y1="${plotTop}" x2="${plotRight}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
@@ -441,11 +401,10 @@ function updateChart() {
     const co2Series = co2Points.length > 0 ? `<polyline fill="none" stroke="red" stroke-width="2" points="${co2Points}" />` : '';
     const tempSeries = tempPoints.length > 0 ? `<polyline fill="none" stroke="orange" stroke-width="2" stroke-dasharray="6 4" stroke-opacity="0.85" points="${tempPoints}" />` : '';
 
-    chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${co2Series}${tempSeries}</svg>`;
+    chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${co2Series}${tempSeries}</svg>`;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    renderApiLinks();
     await initial();
     const debugData = await updateDebugData();
     if (debugData !== null) {
