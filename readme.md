@@ -22,7 +22,7 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
 ## Requirements
 
 - [PlatformIO](https://platformio.org/) (recommended, or use a manual setup)
-- Arduino Nano 33 IOT
+- Arduino Nano 33 IoT
 - SCD30
 - Libraries:
     - sparkfun/SparkFun SCD30 Arduino Library@^1.0.20
