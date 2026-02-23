@@ -295,18 +295,19 @@ def generate_asset_header(
 
 project_dir = Path(env["PROJECT_DIR"])
 source_dir = project_dir / "src"
+webroot_dir = source_dir / "wwwroot"
 output_dir = project_dir / "include"
-source_html = source_dir / "index.html"
+source_html = webroot_dir / "index.html"
 output_html = output_dir / "index.html.generated.h"
-source_js = source_dir / "index.js"
+source_js = webroot_dir / "index.js"
 output_js = output_dir / "index.js.generated.h"
-source_scd30_reading_js = source_dir / "Scd30Data.js"
+source_scd30_reading_js = webroot_dir / "Scd30Data.js"
 output_scd30_reading_js = output_dir / "Scd30Data.js.generated.h"
-source_debug_info_js = source_dir / "DebugData.js"
+source_debug_info_js = webroot_dir / "DebugData.js"
 output_debug_info_js = output_dir / "DebugData.js.generated.h"
-source_css = source_dir / "index.css"
+source_css = webroot_dir / "index.css"
 output_css = output_dir / "index.css.generated.h"
-source_favicon = source_dir / "favicon.ico"
+source_favicon = webroot_dir / "favicon.ico"
 output_favicon = output_dir / "favicon.ico.generated.h"
 
 generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
