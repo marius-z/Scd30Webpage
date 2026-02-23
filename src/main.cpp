@@ -34,22 +34,24 @@ int freeRam() {
 
 const ulong DEBUG_INTERVAL = 30 * 1000;
 const ulong SCD30_INTERVAL = 60 * 1000;
-const size_t READING_CACHE_SIZE = 300;
+const size_t READING_CACHE_SIZE = 480;
 
-ulong lastRead = 0;
-uint16_t lastCo2 = 0;
-float lastTemperature = 0;
-float lastHumidity = 0;
-Scd30Data readings[READING_CACHE_SIZE];
-size_t readingIndex = 0;
+// Data
+
+Scd30Data _lastReading = {0, 0.0f, 0.0f};
+Scd30Data _readings[READING_CACHE_SIZE];
+size_t _readingsIndex = 0;
+
+// Peripherals
 
 WiFiServer server(80);
 SCD30 scd30;
 
 /// Setup
 
-bool setupWifi();
-bool setupScd30();
+void setupWifi();
+void setupScd30();
+
 void setup() {
   Serial.begin(9600);
 
@@ -78,15 +80,15 @@ void setup() {
   server.begin();
 }
 
-bool setupWifi() {
-  if (WiFi.status() == WL_NO_SHIELD) {
+void setupWifi() {
+  DBG_PRINTLN(F("Setup WiFi - "));
+  int wifiStatus = WiFi.status();
+  if (wifiStatus == WL_NO_SHIELD) {
     while (true) {
       DBG_PRINTLN(F("WiFi shield not present."));
       delay(DEBUG_INTERVAL);
     }
   }
-
-  int wifiStatus = WL_IDLE_STATUS;
   while (wifiStatus != WL_CONNECTED) {
     DBG_PRINT(F("WiFi connecting to SSID: "));
     DBG_PRINT(WIFI_SSID);
@@ -104,20 +106,11 @@ bool setupWifi() {
     }
     DBG_PRINTLN();
   }
-
-  if (wifiStatus == WL_CONNECTED)
-  {
-      DBG_PRINT(F("Wifi connected. Local IP: "));
-      DBG_PRINTLN(WiFi.localIP().toString());
-  }
-  else
-  {
-      DBG_PRINTLN(F("Wifi connection failed."));
-  }
-  return wifiStatus == WL_CONNECTED;
+  DBG_PRINT(F("WiFi connected. Local IP: "));
+  DBG_PRINTLN(WiFi.localIP());
 }
 
-bool setupScd30() {
+void setupScd30() {
     DBG_PRINT(F("Setup SCD30 - "));
     while (!scd30.begin(Wire, false))
     {
@@ -128,20 +121,25 @@ bool setupScd30() {
 
     DBG_PRINT(F("Connected. Auto calibration: "));
     DBG_PRINTLN(scd30.getAutoSelfCalibration() ? F("true") : F("false"));
-    return true;
 }
 
 // Loop
 
-ulong loopNow = 0;
-ulong nextDebug = 0;
 void loopScd30();
 void loopWebServer();
+void loopDebug();
+
+ulong loopNow = 0;
 void loop() {
   loopNow = millis();
+
   loopScd30();
   loopWebServer();
-  
+  loopDebug();
+}
+
+void loopDebug() {
+  static ulong nextDebug = 0;
   if (loopNow >= nextDebug) {
     if(WiFi.status() != WL_CONNECTED) {
       DBG_PRINTLN(F("WiFi connection lost. Attempting to reconnect..."));
@@ -155,28 +153,22 @@ void loop() {
     DBG_PRINT(F("dBm, "));
     DBG_PRINT(freeRam());
     DBG_PRINT(F("byte,  SCD30: "));
-    DBG_PRINT(lastCo2);
+    DBG_PRINT(_lastReading.co2);
     DBG_PRINT(F("ppm, "));
-    DBG_PRINT(lastTemperature);
+    DBG_PRINT(_lastReading.temp);
     DBG_PRINT(F("°C, "));
-    DBG_PRINT(lastHumidity);
+    DBG_PRINT(_lastReading.hum);
     DBG_PRINTLN(F("%"));
   }
 }
 
-ulong nextScd30 = 0;
 void loopScd30() {
+  static ulong nextScd30 = 0;
   if (loopNow >= nextScd30) {
     nextScd30 = loopNow + SCD30_INTERVAL;
     if (scd30.dataAvailable()) {
-      lastRead = loopNow;
-      lastCo2 = scd30.getCO2();
-      lastTemperature = scd30.getTemperature();
-      lastHumidity = scd30.getHumidity();
-
-      Scd30Data reading = {lastCo2, lastTemperature, lastHumidity};
-      readings[readingIndex] = reading;
-      readingIndex = (readingIndex + 1) % READING_CACHE_SIZE;
+      _readings[_readingsIndex] = _lastReading = {scd30.getCO2(), scd30.getTemperature(), scd30.getHumidity()};
+      _readingsIndex = (_readingsIndex + 1) % READING_CACHE_SIZE;
     }
   }
 }
@@ -226,7 +218,7 @@ void loopWebServer() {
 
           if (!hasRequestLine) {
             requestLine = currentLine;
-            DBG_PRINTLN(requestLine.c_str());
+            DBG_PRINTLN(requestLine);
             hasRequestLine = true;
             break; // Only Request line is needed, rest of the headers are ignored
           }
@@ -327,65 +319,63 @@ void writeJsonHeader(WiFiClient& client) {
 }
 
 void writeBinaryCache(WiFiClient& client) {
-  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
+  for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
     reading.WriteBinary(client);
   }
 }
 
 void writeBinaryCacheCo2(WiFiClient& client) {
-  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
+  for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.co2), sizeof(reading.co2));
   }
 }
 
 void writeBinaryCacheTemperature(WiFiClient& client) {
-  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
+  for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.temp), sizeof(reading.temp));
   }
 }
 
 void writeBinaryCacheHumidity(WiFiClient& client) {
-  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
+  for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
+    const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
     client.write(reinterpret_cast<const uint8_t*>(&reading.hum), sizeof(reading.hum));
   }
 }
 
 void writeBinaryCurrent(WiFiClient& client) {
-  readings[(readingIndex + READING_CACHE_SIZE - 1) % READING_CACHE_SIZE]
-    .WriteBinary(client);
+  _lastReading.WriteBinary(client);
 }
 
 void writeJsonCache(WiFiClient& client) {
   client.print("[");
-  for (size_t i = readingIndex; i < readingIndex + READING_CACHE_SIZE; i++) {
-    if (i > readingIndex) {
+  for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
+    if (i > _readingsIndex) {
       client.print(",");
     }
-    const Scd30Data& reading = readings[i % READING_CACHE_SIZE];
+    const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
     reading.WriteJson(client);
   }
   client.print("]");
 }
 
 void writeJsonCurrent(WiFiClient& client) {
-  Scd30Data currentReading = {lastCo2, lastTemperature, lastHumidity};
-  currentReading.WriteJson(client);
+  _lastReading.WriteJson(client);
 }
 
 void writeBinaryCurrentCo2(WiFiClient& client) {
-  client.write(reinterpret_cast<const uint8_t*>(&lastCo2), sizeof(lastCo2));
+  client.write(reinterpret_cast<const uint8_t*>(&_lastReading.co2), sizeof(_lastReading.co2));
 }
 
 void writeBinaryCurrentTemperature(WiFiClient& client) {
-  client.write(reinterpret_cast<const uint8_t*>(&lastTemperature), sizeof(lastTemperature));
+  client.write(reinterpret_cast<const uint8_t*>(&_lastReading.temp), sizeof(_lastReading.temp));
 }
 
 void writeBinaryCurrentHumidity(WiFiClient& client) {
-  client.write(reinterpret_cast<const uint8_t*>(&lastHumidity), sizeof(lastHumidity));
+  client.write(reinterpret_cast<const uint8_t*>(&_lastReading.hum), sizeof(_lastReading.hum));
 }
 
 void sendHttpResponse(WiFiClient& client, const String& statusLine, const String& contentType, const String& body, const String& extraHeaders) {
