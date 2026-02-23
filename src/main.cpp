@@ -1,5 +1,4 @@
-#include <SPI.h>
-#include <vector>
+#include <Arduino.h>
 #include <WiFiNINA.h>
 #include "SparkFun_SCD30_Arduino_Library.h"
 #include <unistd.h>
@@ -10,8 +9,10 @@
 #include "Scd30Data.js.generated.h"
 #include "DebugData.js.generated.h"
 #include "favicon.ico.generated.h"
+#include "Scd30Data.h"
+#include "DebugData.h"
 
-#include "../../secrets.h" // definitions for WIFI_SSID & WIFI_PASS
+#include "../../secrets.h" // WIFI_SSID & WIFI_PASS
 
 // #define DEBUG
 #define DBG_PRINT_ENABLED
@@ -31,55 +32,10 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-
-struct Scd30Data {
-  uint16_t co2;
-  float temp;
-  float hum;
-  public:
-    void WriteJson(WiFiClient& client) const {
-      client.print("{\"co2\":");
-      client.print(co2);
-      client.print(",\"temp\":");
-      client.print(temp, 1);
-      client.print(",\"hum\":");
-      client.print(hum, 1);
-      client.print("}");
-    }
-    void WriteBinary(WiFiClient& client) const {
-      client.write(reinterpret_cast<const uint8_t*>(&co2), sizeof(co2));
-      client.write(reinterpret_cast<const uint8_t*>(&temp), sizeof(temp));
-      client.write(reinterpret_cast<const uint8_t*>(&hum), sizeof(hum));
-    }
-};
-
-struct DebugData {
-  int32_t rssi;
-  int32_t ram;
-  uint32_t uptimeMs;
-  public:
-    void WriteJson(WiFiClient& client) const {
-      client.print("{\"rssi\":");
-      client.print(rssi);
-      client.print(",\"ram\":");
-      client.print(ram);
-      client.print(",\"uptimeMs\":");
-      client.print(uptimeMs);
-      client.print("}");
-    }
-    void WriteBinary(WiFiClient& client) const {
-      client.write(reinterpret_cast<const uint8_t*>(&rssi), sizeof(rssi));
-      client.write(reinterpret_cast<const uint8_t*>(&ram), sizeof(ram));
-      client.write(reinterpret_cast<const uint8_t*>(&uptimeMs), sizeof(uptimeMs));
-    }
-};
-
 const ulong DEBUG_INTERVAL = 30 * 1000;
 const ulong SCD30_INTERVAL = 60 * 1000;
 const size_t READING_CACHE_SIZE = 300;
 
-char ssid[] = WIFI_SSID;
-char pass[] = WIFI_PASS;
 ulong lastRead = 0;
 uint16_t lastCo2 = 0;
 float lastTemperature = 0;
@@ -133,8 +89,8 @@ bool setupWifi() {
   int wifiStatus = WL_IDLE_STATUS;
   while (wifiStatus != WL_CONNECTED) {
     DBG_PRINT(F("WiFi connecting to SSID: "));
-    DBG_PRINT(ssid);
-    wifiStatus = WiFi.begin(ssid, pass); //init connection
+    DBG_PRINT(WIFI_SSID);
+    wifiStatus = WiFi.begin(WIFI_SSID, WIFI_PASS); //init connection
 
     for (int i = 0; i < 50; i++) { //wait for connection
       if (wifiStatus == WL_CONNECTED) {
