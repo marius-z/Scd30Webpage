@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include <WiFiNINA.h>
-#include "SparkFun_SCD30_Arduino_Library.h"
+#include <SparkFun_SCD30_Arduino_Library.h>
 #include <unistd.h>
 #include <string.h>
 
@@ -16,9 +16,11 @@
 #include "../../secrets.h" // WIFI_SSID & WIFI_PASS
 
 // #define DEBUG
+// #define DEBUG_WAIT_FOR_SERIAL
 #define DBG_PRINT_ENABLED
 #ifdef DEBUG
   #define DBG_PRINT_ENABLED
+  #define DEBUG_WAIT_FOR_SERIAL
 #endif
 #ifdef DBG_PRINT_ENABLED
   #define DBG_PRINT(...) Serial.print(__VA_ARGS__)
@@ -56,7 +58,7 @@ void setupScd30();
 void setup() {
   Serial.begin(9600);
 
-#ifdef DEBUG
+#ifdef DEBUG_WAIT_FOR_SERIAL
   while (!Serial) delay(100);
 
   pinMode(A4, INPUT_PULLUP);
