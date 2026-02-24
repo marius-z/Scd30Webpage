@@ -10,8 +10,6 @@
 #include "include/index.html.generated.h"
 #include "include/index.css.generated.h"
 #include "include/index.js.generated.h"
-#include "include/Scd30Data.js.generated.h"
-#include "include/DebugData.js.generated.h"
 #include "include/favicon.ico.generated.h"
 
 #include "secrets.h" // WIFI_SSID & WIFI_PASS
@@ -264,10 +262,6 @@ void loopWebServer() {
           sendAsset(client, index_css);
         } else if (strcmp(path, "/index.js") == 0) {
           sendAsset(client, index_js);
-        } else if (strcmp(path, "/Scd30Data.js") == 0) {
-          sendAsset(client, scd30data_js);
-        } else if (strcmp(path, "/DebugData.js") == 0) {
-          sendAsset(client, debugdata_js);
         } else if (strcmp(path, "/favicon.ico") == 0) {
           sendAsset(client, favicon_ico);
         } else if (strcmp(path, "/cache") == 0 || strcmp(path, "/cache/") == 0) {

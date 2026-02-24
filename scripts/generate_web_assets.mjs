@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { minify as minifyHtml } from 'html-minifier-terser';
 import CleanCSS from 'clean-css';
-import { minify as minifyJs } from 'terser';
+import { build } from 'esbuild';
 
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webRootDir = path.join(projectDir, 'wwwroot');
@@ -76,22 +76,35 @@ async function readAndMinifyHtml(filePath) {
   return Buffer.from(minified, 'utf8');
 }
 
-async function readAndMinifyJs(filePath) {
-  const source = await fs.readFile(filePath, 'utf8');
-  const result = await minifyJs(source, {
-    module: true,
-    compress: true,
-    mangle: true,
-    format: {
-      comments: false
+async function readAndBundleIndexJs(filePath) {
+  const rootImportPlugin = {
+    name: 'root-import-resolver',
+    setup(pluginBuild) {
+      pluginBuild.onResolve({ filter: /^\/Scd30Data\.js$/ }, () => ({
+        path: path.join(webRootDir, 'Scd30Data.js')
+      }));
+      pluginBuild.onResolve({ filter: /^\/DebugData\.js$/ }, () => ({
+        path: path.join(webRootDir, 'DebugData.js')
+      }));
     }
+  };
+
+  const result = await build({
+    entryPoints: [filePath],
+    bundle: true,
+    minify: true,
+    write: false,
+    format: 'esm',
+    target: 'es2020',
+    legalComments: 'none',
+    plugins: [rootImportPlugin]
   });
 
-  if (!result.code) {
-    throw new Error(`Unable to minify JavaScript: ${filePath}`);
+  if (!result.outputFiles || result.outputFiles.length === 0) {
+    throw new Error(`Unable to bundle JavaScript: ${filePath}`);
   }
 
-  return Buffer.from(result.code, 'utf8');
+  return Buffer.from(result.outputFiles[0].contents);
 }
 
 async function readRaw(filePath) {
@@ -127,21 +140,7 @@ async function main() {
       outputPath: path.join(includeDir, 'index.js.generated.h'),
       symbolPrefix: 'index_js',
       contentType: 'application/javascript; charset=utf-8',
-      read: readAndMinifyJs
-    },
-    {
-      inputPath: path.join(webRootDir, 'Scd30Data.js'),
-      outputPath: path.join(includeDir, 'Scd30Data.js.generated.h'),
-      symbolPrefix: 'scd30data_js',
-      contentType: 'application/javascript; charset=utf-8',
-      read: readAndMinifyJs
-    },
-    {
-      inputPath: path.join(webRootDir, 'DebugData.js'),
-      outputPath: path.join(includeDir, 'DebugData.js.generated.h'),
-      symbolPrefix: 'debugdata_js',
-      contentType: 'application/javascript; charset=utf-8',
-      read: readAndMinifyJs
+      read: readAndBundleIndexJs
     },
     {
       inputPath: path.join(webRootDir, 'index.css'),
