@@ -21,12 +21,13 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
 
 ## Requirements
 
-- [PlatformIO](https://platformio.org/) (recommended, or use a manual setup)
+- [Arduino IDE or CLI](https://arduino.cc) or [PlatformIO](https://platformio.org/)
 - Arduino Nano 33 IoT
 - SCD30
 - Libraries:
-    - sparkfun/SparkFun SCD30 Arduino Library@^1.0.20
-	- arduino-libraries/WiFiNINA@^1.9.1
+  - arduino:samd@1.8.14 (Nano 33 IoT)
+	- arduino-libraries/WiFiNINA@^1.9.1 (Nano 33 IoT Wifi)
+  - sparkfun/SparkFun SCD30 Arduino Library@^1.0.20 (SCD30)
 
 ## Getting Started
 

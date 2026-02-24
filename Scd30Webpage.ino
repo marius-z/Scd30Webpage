@@ -4,16 +4,20 @@
 #include <unistd.h>
 #include <string.h>
 
-#include "index.html.generated.h"
-#include "index.css.generated.h"
-#include "index.js.generated.h"
-#include "Scd30Data.js.generated.h"
-#include "DebugData.js.generated.h"
-#include "favicon.ico.generated.h"
-#include "Scd30Data.h"
-#include "DebugData.h"
+#include "include/index.html.generated.h"
+#include "include/index.css.generated.h"
+#include "include/index.js.generated.h"
+#include "include/Scd30Data.js.generated.h"
+#include "include/DebugData.js.generated.h"
+#include "include/favicon.ico.generated.h"
 
-#include "../../secrets.h" // WIFI_SSID & WIFI_PASS
+#include "include/Scd30Data.h"
+#include "include/DebugData.h"
+
+#include "secrets.h" // WIFI_SSID & WIFI_PASS
+
+// static const char WIFI_SSID[] = "wifi-ssid";
+// static const char WIFI_PASS[] = "wifi-password";
 
 // #define DEBUG
 // #define DEBUG_WAIT_FOR_SERIAL

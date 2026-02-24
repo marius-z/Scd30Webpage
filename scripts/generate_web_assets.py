@@ -1,8 +1,19 @@
-Import("env")
-
 from pathlib import Path
 import gzip
 from typing import Callable, Optional
+
+_PROJECT_DIR: Path
+try:
+    Import("env")
+    _PROJECT_DIR = Path(env["PROJECT_DIR"])
+except Exception:
+    current = Path(__file__).resolve().parent
+    for candidate in [current, *current.parents]:
+        if (candidate / "Scd30Webpage.ino").exists() and (candidate / "src" / "wwwroot").is_dir():
+            _PROJECT_DIR = candidate.resolve()
+            break
+    else:
+        _PROJECT_DIR = Path(__file__).resolve().parents[1].resolve()
 
 
 def _to_c_array(data: bytes) -> str:
@@ -292,27 +303,30 @@ def generate_asset_header(
     
     print(f"Generated gzipped web asset: {output_path}")
 
+def main() -> None:
+    project_dir = _PROJECT_DIR
+    webroot_dir = _PROJECT_DIR / "wwwroot"
+    output_dir = project_dir / "include"
+    source_html = webroot_dir / "index.html"
+    output_html = output_dir / "index.html.generated.h"
+    source_js = webroot_dir / "index.js"
+    output_js = output_dir / "index.js.generated.h"
+    source_scd30_reading_js = webroot_dir / "Scd30Data.js"
+    output_scd30_reading_js = output_dir / "Scd30Data.js.generated.h"
+    source_debug_info_js = webroot_dir / "DebugData.js"
+    output_debug_info_js = output_dir / "DebugData.js.generated.h"
+    source_css = webroot_dir / "index.css"
+    output_css = output_dir / "index.css.generated.h"
+    source_favicon = webroot_dir / "favicon.ico"
+    output_favicon = output_dir / "favicon.ico.generated.h"
 
-project_dir = Path(env["PROJECT_DIR"])
-source_dir = project_dir / "src"
-webroot_dir = source_dir / "wwwroot"
-output_dir = project_dir / "include"
-source_html = webroot_dir / "index.html"
-output_html = output_dir / "index.html.generated.h"
-source_js = webroot_dir / "index.js"
-output_js = output_dir / "index.js.generated.h"
-source_scd30_reading_js = webroot_dir / "Scd30Data.js"
-output_scd30_reading_js = output_dir / "Scd30Data.js.generated.h"
-source_debug_info_js = webroot_dir / "DebugData.js"
-output_debug_info_js = output_dir / "DebugData.js.generated.h"
-source_css = webroot_dir / "index.css"
-output_css = output_dir / "index.css.generated.h"
-source_favicon = webroot_dir / "favicon.ico"
-output_favicon = output_dir / "favicon.ico.generated.h"
+    generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
+    generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+    generate_asset_header(source_scd30_reading_js, output_scd30_reading_js, "scd30_reading_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+    generate_asset_header(source_debug_info_js, output_debug_info_js, "debug_info_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+    generate_asset_header(source_css, output_css, "index_css", "text/css; charset=utf-8")
+    generate_asset_header(source_favicon, output_favicon, "favicon_ico", "image/x-icon")
 
-generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
-generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
-generate_asset_header(source_scd30_reading_js, output_scd30_reading_js, "scd30_reading_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
-generate_asset_header(source_debug_info_js, output_debug_info_js, "debug_info_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
-generate_asset_header(source_css, output_css, "index_css", "text/css; charset=utf-8")
-generate_asset_header(source_favicon, output_favicon, "favicon_ico", "image/x-icon")
+
+if __name__ == "__main__":
+    main()
