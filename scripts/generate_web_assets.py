@@ -289,13 +289,17 @@ def generate_asset_header(
         "// Gzipped content of " + str(input_path.name),
         "#pragma once",
         "#include <Arduino.h>",
+        "#include \"WebAsset.h\"",
         "",
         f"const uint8_t {symbol_prefix}_gz[] PROGMEM = {{",
         _to_c_array(gzipped),
         "};",
-        f"const size_t {symbol_prefix}_gz_len = {len(gzipped)};",
         "",
-        f"const __FlashStringHelper* {symbol_prefix}_header = F(R\"(" + http_header + ")\");",
+        f"const WebAsset {symbol_prefix} = {{",
+        f"  F(R\"(" + http_header + ")\"),",
+        f"  {symbol_prefix}_gz,",
+        f"  sizeof({symbol_prefix}_gz)",
+        "};",
         "",
     ])
 
@@ -322,8 +326,8 @@ def main() -> None:
 
     generate_asset_header(source_html, output_html, "index_html", "text/html; charset=utf-8")
     generate_asset_header(source_js, output_js, "index_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
-    generate_asset_header(source_scd30_reading_js, output_scd30_reading_js, "scd30_reading_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
-    generate_asset_header(source_debug_info_js, output_debug_info_js, "debug_info_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+    generate_asset_header(source_scd30_reading_js, output_scd30_reading_js, "scd30data_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
+    generate_asset_header(source_debug_info_js, output_debug_info_js, "debugdata_js", "application/javascript; charset=utf-8", preprocessor=_minify_js_simple)
     generate_asset_header(source_css, output_css, "index_css", "text/css; charset=utf-8")
     generate_asset_header(source_favicon, output_favicon, "favicon_ico", "image/x-icon")
 

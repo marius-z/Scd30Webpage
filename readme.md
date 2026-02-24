@@ -1,6 +1,6 @@
 # SCD30 Webpage
 
-This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30 CO₂ sensor. It continuously reads and caches the values provided by the SCD30 sensor for CO₂, temperature, and humidity. A web server provides access to those readings via a web page and/or web API.
+This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30 CO₂ sensor. It continuously reads and caches the values for CO₂, temperature, and humidity provided by the SCD30 sensor. A web server provides access to those readings via a web page and/or web API.
 
 ![alt text](doc/example.png)
 
@@ -16,7 +16,7 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
     - json endpoints for current/ and  cache/(experimental)
   - Web App
     - Continuously requests updates to refresh the display
-- Asset pre-build via Python script
+    - Chart displaying CO₂ and temperature
 
 
 ## Requirements
@@ -26,45 +26,42 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
 - SCD30
 - Libraries:
   - arduino:samd@1.8.14 (Nano 33 IoT)
-	- arduino-libraries/WiFiNINA@^1.9.1 (Nano 33 IoT Wifi)
+  - arduino-libraries/WiFiNINA@^1.9.1 (Nano 33 IoT Wifi)
   - sparkfun/SparkFun SCD30 Arduino Library@^1.0.20 (SCD30)
+
+Regenerating assets needs:
+- [Node.js + npm](https://nodejs.org/) (web asset generation)
 
 ## Getting Started
 
 1. Clone this repository.
-2. Adjust configuration in `platformio.ini` if needed.
-3. Connect device via USB.
-
-## Build, Upload & Serial Monitor
-The PlatformIO UI provides buttons.
-The PlatformIO CLI commands are:
-```bash
-platformio run
-platformio run --target upload
-platformio device monitor
-```
-If you are not using PlatformIO:
-- ensure `generate_web_assets.py` is executed before each build (or whenever needed)
-
+2. Connect device via USB.
+3. Open IDE 
+4. Ensure WIFI_SSID and WIFI_PASS are correct.
+5. Upload Firmware
+6. Navigate to http://<arduino_ip>
 
 
 ## Web Assets Pre Build Step
-`generate_web_assets.py`
-- Gzips and minifies wwwroot files.
-- Source files: `src/wwwroot/`
-- Generated headers: `include/*.generated.h`
+**Regenerate headers in include/ by using**
+`npm run generate-assets`
+- Minifies HTML, CSS and JavaScript.
+- Gzips all web assets and generates C++ headers.
+- Source files: `wwwroot/`
+
+`python3 scripts/generate_web_assets.py`
+- Less powerfull minification
 
 ## Project Structure
 | Directory | Description |
 |-----------|-------------|
-| `src/` | Firmware source |
-| `src/wwwroot/` | Asset source |
-| `scripts/generate_web_assets.py` | Asset generation |
+| `Scd30Webpage.ino` | Firmware source |
+| `wwwroot/` | Asset source |
+| `scripts/generate_web_assets.mjs` | Asset generation |
 | `include/` | Asset headers (generated) |
 
 ## ISSUES:
 - JSON Cache Enpoint slow
 
 ## TODO:
-- use terser or another transformer for the pre-build step
 - remove PlatformIO dependencies
