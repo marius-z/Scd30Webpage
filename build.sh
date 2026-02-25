@@ -1,3 +1,5 @@
+# legacy build script, kept for reference but no longer used in the build process
+
 #!/usr/bin/env bash
 set -euo pipefail
 
