@@ -1,0 +1,12 @@
+{
+  "name": "scd30webpage-asset-generator",
+  "private": true,
+  "scripts": {
+    "generate-assets": "node ./scripts/generate_web_assets.mjs"
+  },
+  "devDependencies": {
+    "clean-css": "^5.3.3",
+    "esbuild": "^0.27.3",
+    "html-minifier-terser": "^7.2.0"
+  }
+}
