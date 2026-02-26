@@ -37,6 +37,7 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
+const size_t WRITE_BUFFER_SIZE = 2048;
 const ulong DEBUG_INTERVAL = 30 * 1000; // how often to print debug info
 const ulong SCD30_INTERVAL = 60 * 1000; // [*] how often to poll the SCD30 for new data
 const size_t READING_CACHE_SIZE = 24*60; // how many readings to keep in memory
@@ -309,15 +310,42 @@ void writeJsonHeader(WiFiClient& client) {
 
 void sendJsonCache(WiFiClient& client) {
   writeJsonHeader(client);
-  client.print("[");
+  
+  char buffer[WRITE_BUFFER_SIZE];
+  size_t bufferOffset = 0;
+  
+  buffer[bufferOffset++] = '[';
+  
   for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
     if (i > _readingsIndex) {
-      client.print(",");
+      buffer[bufferOffset++] = ',';
     }
+    
     const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
-    reading.WriteJson(client);
+    
+    // Format: {"co2":400,"temp":21.5,"hum":45.3}
+    // Worst case: ~50 bytes per reading
+    char readingJson[64];
+    int len = snprintf(readingJson, sizeof(readingJson), 
+                       "{\"co2\":%u,\"temp\":%.1f,\"hum\":%.1f}", 
+                       reading.co2, reading.temp, reading.hum);
+    
+    // Write buffer if adding this reading would overflow
+    if (bufferOffset + len >= sizeof(buffer)) {
+      client.write(reinterpret_cast<const uint8_t*>(buffer), bufferOffset);
+      bufferOffset = 0;
+    }
+    
+    memcpy(buffer + bufferOffset, readingJson, len);
+    bufferOffset += len;
   }
-  client.print("]");
+  
+  buffer[bufferOffset++] = ']';
+  
+  // Write remaining data
+  if (bufferOffset > 0) {
+    client.write(reinterpret_cast<const uint8_t*>(buffer), bufferOffset);
+  }
 }
 
 void sendJsonCurrent(WiFiClient& client) {
@@ -342,9 +370,32 @@ void sendBinaryDebug(WiFiClient& client) {
 
 void sendBinaryCache(WiFiClient& client) {
   writeBinaryHeader(client);
+
+  const size_t readingSize = sizeof(Scd30Data::co2) + sizeof(Scd30Data::temp) + sizeof(Scd30Data::hum);
+  const size_t readingsPerBuffer = WRITE_BUFFER_SIZE / readingSize;
+  uint8_t buffer[readingsPerBuffer * readingSize];
+  size_t bufferOffset = 0;
+
   for (size_t i = _readingsIndex; i < _readingsIndex + READING_CACHE_SIZE; i++) {
     const Scd30Data& reading = _readings[i % READING_CACHE_SIZE];
-    reading.WriteBinary(client);
+    
+    memcpy(buffer + bufferOffset, &reading.co2, sizeof(reading.co2));
+    bufferOffset += sizeof(reading.co2);
+    memcpy(buffer + bufferOffset, &reading.temp, sizeof(reading.temp));
+    bufferOffset += sizeof(reading.temp);
+    memcpy(buffer + bufferOffset, &reading.hum, sizeof(reading.hum));
+    bufferOffset += sizeof(reading.hum);
+
+    // Write when buffer is full
+    if (bufferOffset >= sizeof(buffer)) {
+      client.write(buffer, bufferOffset);
+      bufferOffset = 0;
+    }
+  }
+
+  // Write any remaining data
+  if (bufferOffset > 0) {
+    client.write(buffer, bufferOffset);
   }
 }
 
@@ -409,13 +460,13 @@ void sendHttpResponse(WiFiClient& client, const String& statusLine, const String
 void sendAsset(WiFiClient& client, const WebAsset& asset) {
   client.println(asset.header);
   //client.write(asset.content, asset.length);
+
   //instead write in chunks to avoid files getting corrupted
-  constexpr size_t WRITE_CHUNK_SIZE = 512;
   size_t offset = 0;
   while (offset < asset.length) {
     size_t chunkSize = asset.length - offset;
-    if (chunkSize > WRITE_CHUNK_SIZE) {
-      chunkSize = WRITE_CHUNK_SIZE;
+    if (chunkSize > WRITE_BUFFER_SIZE) {
+      chunkSize = WRITE_BUFFER_SIZE;
     }
 
     const size_t written = client.write(asset.content + offset, chunkSize);
