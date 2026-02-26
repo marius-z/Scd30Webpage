@@ -4,9 +4,50 @@ import { DebugData } from '/DebugData.js';
 const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 24*60;
 const readingsCache = [];
+let alertData = null;
+let alertDebug = null;
+let lastDebugDate = new Date();
+
+function formatAlertMessage(message) {
+    if (!message) {
+        return '';
+    }
+    const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
+    return `[${timestamp}] ${message}`;
+}
+
+function setAlertData(message) {
+    alertData.textContent = formatAlertMessage(message);
+}
+
+function setAlertDebug(message) {
+    alertDebug.textContent = formatAlertMessage(message);
+}
 
 async function initial() {
-    const warnings = document.getElementById('warnings');
+
+    const cachedReadings = await fetchCache();
+    if (cachedReadings !== null) {
+        readingsCache.push(...cachedReadings.slice(-MAX_CACHED_VALUES));
+    }
+    updateTable();
+    updateChart();
+}
+
+async function update() {
+    const data = await fetchCurrent();
+    if (data !== null) {
+        updateTable();
+        updateChart();
+    }
+
+    const debugData = await fetchDebug();
+    if (debugData !== null) {
+        updateDebug(debugData);
+    }
+}
+
+async function fetchCache() {
     const abort = new AbortController();
     const timeoutId = setTimeout(() => abort.abort(), 20 * 1000);
 
@@ -18,47 +59,28 @@ async function initial() {
 
         const responseData = await response.arrayBuffer();
         const fetchedReadings = Scd30Data.decodeArray(responseData);
-        readingsCache.length = 0;
-        for (const reading of fetchedReadings.slice(-MAX_CACHED_VALUES)) {
-            readingsCache.push(reading);
-        }
-
-        updateTable();
-        updateChart();
+        return fetchedReadings;
     }
     catch (error) {
         if (error) {
             if(error.name === 'AbortError') {
-                warnings.textContent = 'Update timeout.';
+                setAlertData('Update timeout.');
             }
             else {
-                warnings.textContent = 'Update failed. ' + error;
+                setAlertData('Update failed: ' + error);
             }
         } else {
-            warnings.textContent = 'Update failed.';
+            setAlertData('Update failed.');
         }
         console.error('Error fetching data:', error);
-        return null;
-    } finally {
+    }
+    finally {
         clearTimeout(timeoutId);
     }
+    return null;
 }
 
-async function update() {
-    const data = await updateData();
-    if (data !== null) {
-        updateTable();
-        updateChart();
-    }
-
-    const debugData = await updateDebugData();
-    if (debugData !== null) {
-        updateDebug(debugData);
-    }
-}
-
-async function updateData() {
-    const warnings = document.getElementById('warnings');
+async function fetchCurrent() {
     const abort = new AbortController();
     const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
@@ -76,19 +98,18 @@ async function updateData() {
                 readingsCache.shift();
             }
         }
-        warnings.textContent = '';
         return currentReading;
     }
     catch (error) {
         if (error) {
             if(error.name === 'AbortError') {
-                warnings.textContent = 'Update timeout.';
+                setAlertData('Update timeout.');
             }
             else {
-                warnings.textContent = 'Update failed. ' + error;
+                setAlertData('Update failed: ' + error);
             }
         } else {
-            warnings.textContent = 'Update failed.';
+            setAlertData('Update failed.');
         }
         console.error('Error fetching data:', error);
         return null;
@@ -97,7 +118,7 @@ async function updateData() {
     }
 }
 
-async function updateDebugData() {
+async function fetchDebug() {
     const abort = new AbortController();
     const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
@@ -108,11 +129,11 @@ async function updateDebugData() {
         }
 
         const responseData = await response.arrayBuffer();
+        lastDebugDate = new Date(Date.now());
         return DebugData.decodeOne(responseData);
     }
     catch (error) {
-        const warnings = document.getElementById('warnings');
-        warnings.textContent = 'Failed to fetch debug data.';
+        setAlertDebug('Failed to fetch debug data.');
         console.error('Error fetching debug data:', error);
         return null;
     } finally {
@@ -155,6 +176,7 @@ function updateDebug(response) {
     cells[0].textContent = withUnit(response?.rssi, 'dBm');
     cells[1].textContent = withUnit(response?.ram, 'B');
     cells[2].textContent = formatUptime(response?.uptimeMs);
+    cells[3].textContent = `${String(lastDebugDate.getHours()).padStart(2, '0')}:${String(lastDebugDate.getMinutes()).padStart(2, '0')}:${String(lastDebugDate.getSeconds()).padStart(2, '0')}`;
 }
 
 function updateTable() {
@@ -352,7 +374,7 @@ function updateChart() {
     for (let tick = tempTickMin; tick <= tempTickMax; tick++) {
         tempTicks.push(Math.round(tick * 100) / 100);
     }
-    const labelModulo = calcLabelSkip(tempTicks.length);
+    const labelModulo = calcLabelSkip(5);
     let tempAxisMarks = '';
     for (let i = 0; i < tempTicks.length; i++) {
         const tick = tempTicks[i];
@@ -374,8 +396,10 @@ function updateChart() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    alertData = document.getElementById('alert-data');
+    alertDebug = document.getElementById('alert-debug');
     await initial();
-    const debugData = await updateDebugData();
+    const debugData = await fetchDebug();
     if (debugData !== null) {
         updateDebug(debugData);
     }
