@@ -336,61 +336,30 @@ function updateChart() {
         yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="red">${tick}</text>`;
     }
 
-    function getNiceStep(value) {
-        if (!Number.isFinite(value) || value <= 0) {
-            return 1;
+    function calcLabelSkip(totalLabels, maxLabels = 6) {
+        let nlabels = totalLabels;
+        let modulo = 1;
+        while (nlabels > maxLabels) {
+            nlabels = Math.ceil(totalLabels / modulo);
+            modulo++;
         }
-
-        const exponent = Math.floor(Math.log10(value));
-        const fraction = value / Math.pow(10, exponent);
-        const niceFractions = [1, 2, 2.5, 5, 10];
-        const niceFraction = niceFractions.find((candidate) => fraction <= candidate) || 10;
-        return niceFraction * Math.pow(10, exponent);
+        return modulo;
     }
 
-    function getNextNiceStep(step) {
-        const exponent = Math.floor(Math.log10(step));
-        const scale = Math.pow(10, exponent);
-        const fraction = step / scale;
-        const orderedFractions = [1, 2, 2.5, 5, 10];
-        const currentIndex = orderedFractions.findIndex((candidate) => Math.abs(candidate - fraction) < 1e-9);
-        if (currentIndex >= 0 && currentIndex < orderedFractions.length - 1) {
-            return orderedFractions[currentIndex + 1] * scale;
-        }
-        return orderedFractions[0] * scale * 10;
+    const tempTicks = [];
+    const tempTickMin = Math.floor(tempYMin);
+    const tempTickMax = Math.ceil(tempYMax);
+    for (let tick = tempTickMin; tick <= tempTickMax; tick++) {
+        tempTicks.push(Math.round(tick * 100) / 100);
     }
-
-    function buildTemperatureTicks(minValue, maxValue, maxIntermediateTicks = 5) {
-        if (!Number.isFinite(minValue) || !Number.isFinite(maxValue) || maxValue <= minValue) {
-            return [minValue, maxValue].filter((value) => Number.isFinite(value));
-        }
-
-        const targetSegments = maxIntermediateTicks + 1;
-        let step = getNiceStep((maxValue - minValue) / targetSegments);
-
-        let candidates = [];
-        for (let iteration = 0; iteration < 8; iteration++) {
-            const start = Math.ceil((minValue + 1e-9) / step) * step;
-            candidates = [];
-
-            for (let tick = start; tick < maxValue - 1e-9; tick += step) {
-                candidates.push(Math.round(tick * 100) / 100);
-            }
-
-            if (candidates.length <= maxIntermediateTicks) {
-                break;
-            }
-            step = getNextNiceStep(step);
-        }
-
-        return [minValue, ...candidates.slice(0, maxIntermediateTicks), maxValue];
-    }
-
-    const tempTicks = buildTemperatureTicks(tempYMin, tempYMax, 5);
+    const labelModulo = calcLabelSkip(tempTicks.length);
     let tempAxisMarks = '';
-    for (const tick of tempTicks) {
-        const y = plotBottom - ((tick - tempYMin) / tempYRange) * plotHeight;
-        tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" font-size="12" fill="orange">${tick.toFixed(1)}°C</text>`;
+    for (let i = 0; i < tempTicks.length; i++) {
+        const tick = tempTicks[i];
+        if (i % labelModulo === 0 || i === tempTicks.length - 1) {
+            const y = plotBottom - ((tick - tempYMin) / tempYRange) * plotHeight;
+            tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" font-size="12" fill="orange">${tick.toFixed(1)}°C</text>`;
+        }
     }
 
     const title = `<title>CO₂ and Temperature over the last ${chartHours} hour${chartHours > 1 ? 's' : ''}\nClick to change time frame.</title>`;
