@@ -4,20 +4,23 @@ This project is intended to run on an Arduino Nano 33 IoT with a connected SCD30
 
 ![alt text](doc/example.png)
 
+
 ## Features
 
+- Arduino Nano 33 IoT
+  - 48MHz, Flash 256KB, SRAM 32KB
+  - no EEPROM so data needs to be stored in RAM or Flash.
 - SCD30 sensor
-  - CO₂, temperature & humidity
-  - 1-day cache with 1 reading every minute (14 KB)
+  - CO₂, temperature & humidity readings (10 B)
+  - 1-day cache with 1 reading every minute (14.4 KB)
+  - ~ 45% of RAM (no EEPROM, too volatile for Flash)
 - Web server
-  - Serves gzipped wwwroot files
-  - Web Api
+  - Serves Web Api
     - binary enpoints for current/, cache/ and debug/
-    - json endpoints for current/ and  cache/(experimental)
-  - Web App
+    - json endpoints for current/ and cache/(experimental)
+  - Serves Web App as minfied and gzipped wwwroot files from Flash
     - Continuously requests updates to refresh the display
     - Chart displaying CO₂ and temperature
-
 
 ## Requirements
 
