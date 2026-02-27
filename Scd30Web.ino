@@ -207,42 +207,24 @@ void loopWebServer() {
     return;
   }
 
-  constexpr size_t REQUEST_MAX = 256;
-  char request[REQUEST_MAX];
-  size_t requestLen = 0;
+  constexpr size_t REQUEST_MAX = 256; // first line only
+  char line[REQUEST_MAX];
   bool isValidRequest = false;
 
-  while (client.connected()) {
-    if (!client.available()) {
-      continue;
+  if (client.connected() && client.available()) {
+    size_t requestLen = client.readBytesUntil('\n', line, REQUEST_MAX - 1);
+    if (requestLen > 0 && line[requestLen - 1] == '\r') {
+      requestLen--;
     }
-
-    char c = static_cast<char>(client.read());
-    if (c == '\r') {
-      continue;
-    }
-    else if (c == '\n' || c == '\0') {
-      request[requestLen] = '\0';
-      isValidRequest = (requestLen > 0);
-      break;
-    }
-
-    if (requestLen < (REQUEST_MAX - 1)) {
-      request[requestLen] = c;
-      requestLen++;
-    }
-    else if(requestLen == (REQUEST_MAX - 1)) {
-      request[requestLen] = '\0';
-      isValidRequest = false;
-      break;
-    }
+    line[requestLen] = '\0';
+    isValidRequest = (requestLen > 0 && requestLen < REQUEST_MAX);
   }
 
   if (isValidRequest) {
-    DBG_PRINTLN(request);
+    DBG_PRINTLN(line);
 
-    char* method = request;
-    char* firstSpace = strchr(request, ' ');
+    char* method = line;
+    char* firstSpace = strchr(line, ' ');
     char* path = nullptr;
 
     if (firstSpace != nullptr) {
@@ -461,7 +443,7 @@ void sendAsset(WiFiClient& client, const WebAsset& asset) {
   client.println(asset.header);
   //client.write(asset.content, asset.length);
 
-  //instead write in chunks to avoid files getting corrupted
+  //instead write in chunks to avoid files getting corrupted due bufffer and RAM limitations
   size_t offset = 0;
   while (offset < asset.length) {
     size_t chunkSize = asset.length - offset;
