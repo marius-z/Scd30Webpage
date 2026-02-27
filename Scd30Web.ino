@@ -275,6 +275,8 @@ void loopWebServer() {
       } else {
         sendHttpResponse(client, "HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
       }
+    } else {
+      sendHttpResponse(client, "HTTP/1.1 400 Bad Request", "text/plain", "Invalid request");
     }
   }
 
