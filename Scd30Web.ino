@@ -37,7 +37,7 @@ int freeRam() {
   return reinterpret_cast<intptr_t>(&stackTop) - reinterpret_cast<intptr_t>(sbrk(0));
 }
 
-const size_t WRITE_BUFFER_SIZE = 2048;
+const size_t WRITE_BUFFER_SIZE = 1024;
 const ulong DEBUG_INTERVAL = 30 * 1000; // how often to print debug info
 const ulong SCD30_INTERVAL = 60 * 1000; // [*] how often to poll the SCD30 for new data
 const size_t READING_CACHE_SIZE = 24*60; // how many readings to keep in memory
@@ -207,79 +207,92 @@ void loopWebServer() {
     return;
   }
 
-  constexpr size_t REQUEST_MAX = 256; // first line only
-  char line[REQUEST_MAX];
+  const ulong t0 = millis();
+  constexpr size_t REQUEST_MAX = 256;
+  char request[REQUEST_MAX];
   bool isValidRequest = false;
 
   if (client.connected() && client.available()) {
-    size_t requestLen = client.readBytesUntil('\n', line, REQUEST_MAX - 1);
-    if (requestLen > 0 && line[requestLen - 1] == '\r') {
-      requestLen--;
-    }
-    line[requestLen] = '\0';
-    isValidRequest = (requestLen > 0 && requestLen < REQUEST_MAX);
-  }
-
-  if (isValidRequest) {
-    DBG_PRINTLN(line);
-
-    char* method = line;
-    char* firstSpace = strchr(line, ' ');
-    char* path = nullptr;
-
-    if (firstSpace != nullptr) {
-      *firstSpace = '\0';
-      path = firstSpace + 1;
-
-      char* secondSpace = strchr(path, ' ');
-      if (secondSpace != nullptr) {
-        *secondSpace = '\0';
+      DBG_PRINT(F("Req: "));
+    size_t requestLen = client.readBytesUntil('\n', request, REQUEST_MAX - 1);
+    if (requestLen > 0) {
+      if (requestLen == REQUEST_MAX - 1) {
+        isValidRequest = false;
+      }
+      else {
+        if(request[requestLen - 1] == '\r') {
+          requestLen--;
+        }
+        request[requestLen] = '\0';
+        isValidRequest = true;
       }
     }
 
-    if (path != nullptr) {
-      if (strcmp(method, "GET") == 0) {
-        if (strcmp(path, "/") == 0) {
-          sendAsset(client, index_html);
-        } else if (strcmp(path, "/index.css") == 0) {
-          sendAsset(client, index_css);
-        } else if (strcmp(path, "/index.js") == 0) {
-          sendAsset(client, index_js);
-        } else if (strcmp(path, "/favicon.ico") == 0) {
-          sendAsset(client, favicon_ico);
-        } else if (strcmp(path, "/cache") == 0 || strcmp(path, "/cache/") == 0) {
-          sendBinaryCache(client);
-        } else if (strcmp(path, "/cache/json") == 0 || strcmp(path, "/cache/json/") == 0) {
-          sendJsonCache(client);
-        } else if (strcmp(path, "/cache/co2") == 0) {
-          sendBinaryCacheCo2(client);
-        } else if (strcmp(path, "/cache/temperature") == 0) {
-          sendBinaryCacheTemperature(client);
-        } else if (strcmp(path, "/cache/humidity") == 0) {
-          sendBinaryCacheHumidity(client);
-        } else if (strcmp(path, "/current") == 0 || strcmp(path, "/current/") == 0) {
-          sendBinaryCurrent(client);
-        } else if (strcmp(path, "/current/json") == 0 || strcmp(path, "/current/json/") == 0) {
-          sendJsonCurrent(client);
-        } else if (strcmp(path, "/current/co2") == 0) {
-          sendBinaryCurrentCo2(client);
-        } else if (strcmp(path, "/current/temperature") == 0) {
-          sendBinaryCurrentTemperature(client);
-        } else if (strcmp(path, "/current/humidity") == 0) {
-          sendBinaryCurrentHumidity(client);
-        } else if (strcmp(path, "/debug") == 0 || strcmp(path, "/debug/") == 0) {
-          sendBinaryDebug(client);
+    if (isValidRequest) {
+      DBG_PRINT(" ");
+      DBG_PRINT(request);
+
+      char* method = request;
+      char* firstSpace = strchr(request, ' ');
+      char* path = nullptr;
+
+      if (firstSpace != nullptr) {
+        *firstSpace = '\0';
+        path = firstSpace + 1;
+
+        char* secondSpace = strchr(path, ' ');
+        if (secondSpace != nullptr) {
+          *secondSpace = '\0';
+        }
+      }
+
+      if (path != nullptr) {
+        if (strcmp(method, "GET") == 0) {
+          if (strcmp(path, "/") == 0) {
+            sendAsset(client, index_html);
+          } else if (strcmp(path, "/index.css") == 0) {
+            sendAsset(client, index_css);
+          } else if (strcmp(path, "/index.js") == 0) {
+            sendAsset(client, index_js);
+          } else if (strcmp(path, "/favicon.ico") == 0) {
+            sendAsset(client, favicon_ico);
+          } else if (strcmp(path, "/cache") == 0 || strcmp(path, "/cache/") == 0) {
+            sendBinaryCache(client);
+          } else if (strcmp(path, "/cache/json") == 0 || strcmp(path, "/cache/json/") == 0) {
+            sendJsonCache(client);
+          } else if (strcmp(path, "/cache/co2") == 0) {
+            sendBinaryCacheCo2(client);
+          } else if (strcmp(path, "/cache/temperature") == 0) {
+            sendBinaryCacheTemperature(client);
+          } else if (strcmp(path, "/cache/humidity") == 0) {
+            sendBinaryCacheHumidity(client);
+          } else if (strcmp(path, "/current") == 0 || strcmp(path, "/current/") == 0) {
+            sendBinaryCurrent(client);
+          } else if (strcmp(path, "/current/json") == 0 || strcmp(path, "/current/json/") == 0) {
+            sendJsonCurrent(client);
+          } else if (strcmp(path, "/current/co2") == 0) {
+            sendBinaryCurrentCo2(client);
+          } else if (strcmp(path, "/current/temperature") == 0) {
+            sendBinaryCurrentTemperature(client);
+          } else if (strcmp(path, "/current/humidity") == 0) {
+            sendBinaryCurrentHumidity(client);
+          } else if (strcmp(path, "/debug") == 0 || strcmp(path, "/debug/") == 0) {
+            sendBinaryDebug(client);
+          } else {
+            sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
+          }
         } else {
-          sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
+          sendHttpResponse(client, "HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
         }
       } else {
-        sendHttpResponse(client, "HTTP/1.1 405 Method Not Allowed", "text/plain", "Only GET is supported.");
+        sendHttpResponse(client, "HTTP/1.1 400 Bad Request", "text/plain", "Invalid request");
       }
-    } else {
-      sendHttpResponse(client, "HTTP/1.1 400 Bad Request", "text/plain", "Invalid request");
     }
   }
 
+  DBG_PRINT(" ");
+  DBG_PRINT(millis() - t0);
+  DBG_PRINTLN("ms");
   client.stop();
 }
 
