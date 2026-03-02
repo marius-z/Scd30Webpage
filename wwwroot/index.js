@@ -403,7 +403,7 @@ function updateChart() {
   const co2Series = co2Points.length > 0 ? `<polyline fill="none" stroke="red" stroke-width="2" stroke-opacity="0.85" points="${co2Points}" />` : '';
   const tempSeries = tempPoints.length > 0 ? `<polyline fill="none" stroke="orange" stroke-width="2" stroke-opacity="0.85" points="${tempPoints}" />` : '';
 
-  chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${co2Series}${tempSeries}</svg>`;
+  chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${tempSeries}${co2Series}</svg>`;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
