@@ -299,10 +299,13 @@ void loopWebServer() {
 /// Json
 
 void writeJsonHeader(WiFiClient& client) {
-  client.println(F("HTTP/1.1 200 OK"));
-  client.println(F("Content-Type: application/json"));
-  client.println(F("Connection: close"));
-  client.println();
+  constexpr const char PROGMEM header[] = R"(HTTP/1.1 200 OK
+Content-Type: application/json
+Connection: close
+
+)";
+  constexpr size_t headerLen = sizeof(header) - 1;
+  client.write(reinterpret_cast<const uint8_t*>(header), headerLen);
 }
 
 void sendJsonCache(WiFiClient& client) {
@@ -353,10 +356,13 @@ void sendJsonCurrent(WiFiClient& client) {
 /// Binary
 
 void writeBinaryHeader(WiFiClient& client) {
-  client.println(F("HTTP/1.1 200 OK"));
-  client.println(F("Content-Type: application/octet-stream"));
-  client.println(F("Connection: close"));
-  client.println();
+  constexpr const char PROGMEM header[] = R"(HTTP/1.1 200 OK
+Content-Type: application/octet-stream
+Connection: close
+
+)";
+  constexpr size_t headerLen = sizeof(header) - 1;
+  client.write(reinterpret_cast<const uint8_t*>(header), headerLen);
 }
 
 void sendBinaryDebug(WiFiClient& client) {
@@ -455,9 +461,9 @@ void sendHttpResponse(WiFiClient& client, const String& statusLine, const String
 }
 
 void sendAsset(WiFiClient& client, const WebAsset& asset) {
-  client.println(asset.header);
-  //client.write(asset.content, asset.length);
+  client.print(asset.header);
 
+  //client.write(asset.content, asset.length);
   //instead write in chunks to avoid files getting corrupted due bufffer and RAM limitations
   size_t offset = 0;
   while (offset < asset.length) {

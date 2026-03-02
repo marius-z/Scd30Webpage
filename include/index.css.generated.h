@@ -10,6 +10,7 @@ Content-Type: text/css; charset=utf-8
 Content-Encoding: gzip
 Content-Length: 635
 Connection: close
+
 )"),
   (const size_t) PROGMEM 635,
   (const uint8_t[]) PROGMEM {

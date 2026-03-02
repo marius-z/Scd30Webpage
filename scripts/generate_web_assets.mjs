@@ -27,6 +27,7 @@ function createHttpHeader(contentType, contentLength) {
     'Content-Encoding: gzip',
     `Content-Length: ${contentLength}`,
     'Connection: close',
+    '',
     ''
   ].join('\n');
 }

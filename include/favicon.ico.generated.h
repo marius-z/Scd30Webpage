@@ -10,6 +10,7 @@ Content-Type: image/x-icon
 Content-Encoding: gzip
 Content-Length: 1753
 Connection: close
+
 )"),
   (const size_t) PROGMEM 1753,
   (const uint8_t[]) PROGMEM {
