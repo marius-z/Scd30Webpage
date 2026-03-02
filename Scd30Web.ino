@@ -7,10 +7,7 @@
 #include "include/Scd30Data.h"
 #include "include/DebugData.h"
 #include "include/WebAsset.h"
-#include "include/index.html.generated.h"
-#include "include/index.css.generated.h"
-#include "include/index.js.generated.h"
-#include "include/favicon.ico.generated.h"
+#include "include/wwwroot.generated.h"
 
 #include "secrets.h" // WIFI_SSID & WIFI_PASS
 

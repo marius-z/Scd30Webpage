@@ -2,7 +2,7 @@
   "name": "scd30webpage-asset-generator",
   "private": true,
   "scripts": {
-    "generate-assets": "node ./scripts/generate_web_assets.mjs",
+    "generate-assets": "node ./scripts/generate-assets.mjs",
     "debug-server": "node ./scripts/debug-server.mjs"
   },
   "devDependencies": {
