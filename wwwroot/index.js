@@ -184,6 +184,7 @@ function updateDebug(response) {
 }
 
 function updateTable() {
+  const isDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');// td:not(:first-child)');
   const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
   const lastReading = hasReadings ? readingsCache[readingsCache.length - 1] : null;
@@ -211,10 +212,10 @@ function updateTable() {
       cell.textContent = 'N/A';
     }
     else if (delta > 0) {
-      cell.style.color = '#E88';
+      cell.style.color = isDarkMode ? '#F11' : '#C00';
       cell.textContent = `+${delta} ${unit}`;
     } else if (delta < 0) {
-      cell.style.color = '#8E8';
+      cell.style.color = isDarkMode ? '#8E8' : '#080';
       cell.textContent = `${delta} ${unit}`;
     } else {
       cell.style.color = 'inherit';
@@ -306,29 +307,32 @@ function updateChart() {
   const co2Points = buildSeriesPoints(co2Values, co2Min, co2Range);
   const tempPoints = buildSeriesPoints(tempValues, tempYMin, tempYRange);
 
-  const totalHours = chartHours;//(UPDATE_INTERVAL * MAX_CACHED_VALUES) / (1000 * 60 * 60);
-  let hourMarks = '';
-  for (let hour = 0; hour <= totalHours; hour++) {
-    const x = plotLeft + (hour / totalHours) * plotWidth;
-    const label = hour === totalHours ? 'Now' : `${totalHours - hour}h`;
-    hourMarks += `<line x1="${x}" y1="${plotTop}" x2="${x}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.25" />`;
-    hourMarks += `<text x="${x}" y="${labelY}" text-anchor="middle" fill="currentColor">${label}</text>`;
+  let timeAxis = '';
+  for (let hour = 0; hour <= chartHours; hour++) {
+    const x = plotLeft + (hour / chartHours) * plotWidth;
+    const label = hour === chartHours ? 'Now' : `${chartHours - hour}h`;
+    timeAxis += `<line x1="${x}" y1="${plotTop}" x2="${x}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.25" />`;
+    timeAxis += `<text x="${x}" y="${labelY}" text-anchor="middle" fill="currentColor">${label}</text>`;
   }
 
+  const isDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const co2Color = isDarkMode ? '#F11' : '#C00';
+  const tempColor = isDarkMode ? '#FA8' : '#D62';
   const ppmColors = [
-    { to: 500, color: '#3FA' },
-    { to: 1000, color: '#6F6' },
-    { to: 1500, color: '#DF4' },
-    { to: 2000, color: '#FB6' },
-    { to: 2500, color: '#F88' },
+    { to: 500, color: isDarkMode ? '#3FA' : '#2b8' },
+    { to: 1000, color: isDarkMode ? '#6F6' : '#4a4' },
+    { to: 1500, color: isDarkMode ? '#DF4' : '#ba4' },
+    { to: 2000, color: isDarkMode ? '#FB6' : '#c96' },
+    { to: 2500, color: isDarkMode ? '#F88' : '#c66' },
     { to: 3000, color: '#E44' },
     { to: Infinity, color: '#A22' }
   ];
 
-  function getPpmColor(value) {
-    const band = ppmColors.find((entry) => value <= entry.to);
-    return band ? band.color : 'currentColor';
-  }
+  const styleRules = [];
+  styleRules.push(`.co2-series { stroke: ${co2Color}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`);
+  styleRules.push(`.temp-series { stroke: ${tempColor}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`);
+  styleRules.push(`.co2-label { fill: ${co2Color}; }`);
+  styleRules.push(`.temp-label { fill: ${tempColor}; }`);
 
   let ppmBands = '';
   let bandStart = co2Min;
@@ -350,17 +354,14 @@ function updateChart() {
     .map((entry) => entry.to)
     .filter((value) => Number.isFinite(value) && value > co2Min && value < co2Max);
 
-  const yTicks = [co2Min, ...rangeThresholdTicks, co2Max]
+  const co2Ticks = [co2Min, ...rangeThresholdTicks, co2Max]
     .filter((value, index, allValues) => allValues.indexOf(value) === index)
     .sort((a, b) => a - b);
 
-  let yMarks = '';
-  for (const tick of yTicks) {
+  let co2AxisLabels = '';
+  for (const tick of co2Ticks) {
     const y = plotBottom - ((tick - co2Min) / co2Range) * plotHeight;
-    if (tick === co2Min || tick === co2Max) {
-      yMarks += `<line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}" stroke="currentColor" stroke-opacity="0.2" />`;
-    }
-    yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" fill="red">${tick}</text>`;
+    co2AxisLabels += `<text class="co2-label" x="${plotLeft - 6}" y="${y + 4}" text-anchor="end">${tick}</text>`;
   }
 
   const tempTicks = [];
@@ -371,7 +372,7 @@ function updateChart() {
   }
   const labelsMax = 8;
   const labelsInterval = Math.max(1, Math.ceil((tempTickMax - tempTickMin + 1) / labelsMax));
-  let tempAxisMarks = '';
+  let tempAxisLabels = '';
   for (let i = 0; i < tempTicks.length; i++) {
     const tick = tempTicks[i];
     if (i % labelsInterval !== 0 && i !== tempTicks.length - 1) {
@@ -381,18 +382,18 @@ function updateChart() {
     if (y < plotTop || y > plotBottom) {
       continue;
     }
-    tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" fill="orange">${tick.toFixed(1)}°C</text>`;
+    tempAxisLabels += `<text class="temp-label" x="${plotRight + 6}" y="${y + 4}" text-anchor="start">${tick.toFixed(1)}°C</text>`;
   }
 
   const title = `<title>CO₂ and Temperature over the last ${chartHours} hour${chartHours > 1 ? 's' : ''}\nClick to change time frame.</title>`;
-  const axis = `<line x1="${plotLeft}" y1="${axisY}" x2="${plotRight}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.6" />`;
+  const defs = `<defs><style>${styleRules.join('\n')}</style></defs>`;
+  const bottomAxis = `<line x1="${plotLeft}" y1="${axisY}" x2="${plotRight}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.6" />`;
   const leftAxis = `<line x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
   const rightAxis = `<line x1="${plotRight}" y1="${plotTop}" x2="${plotRight}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
+  const co2Series = co2Points.length > 0 ? `<polyline class="co2-series" points="${co2Points}" />` : '';
+  const tempSeries = tempPoints.length > 0 ? `<polyline class="temp-series" points="${tempPoints}" />` : '';
 
-  const co2Series = co2Points.length > 0 ? `<polyline fill="none" stroke="red" stroke-width="2" stroke-opacity="0.85" points="${co2Points}" />` : '';
-  const tempSeries = tempPoints.length > 0 ? `<polyline fill="none" stroke="orange" stroke-width="2" stroke-opacity="0.85" points="${tempPoints}" />` : '';
-
-  chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${ppmBands}${hourMarks}${yMarks}${tempAxisMarks}${axis}${leftAxis}${rightAxis}${tempSeries}${co2Series}</svg>`;
+  chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${defs}${ppmBands}${timeAxis}${co2AxisLabels}${tempAxisLabels}${bottomAxis}${leftAxis}${rightAxis}${tempSeries}${co2Series}</svg>`;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
