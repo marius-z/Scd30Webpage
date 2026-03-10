@@ -62,7 +62,7 @@ async function fetchCache() {
     }
 
     const responseData = await response.arrayBuffer();
-    const fetchedReadings = Scd30Data.decodeArray(responseData);
+    const fetchedReadings = Scd30Data.decodeMany(responseData);
     return fetchedReadings;
   }
   catch (error) {
@@ -95,7 +95,7 @@ async function fetchCurrent() {
     }
 
     const responseData = await response.arrayBuffer();
-    const currentReading = Scd30Data.decodeArray(responseData)[0] || null;
+    const currentReading = Scd30Data.decodeMany(responseData)[0] || null;
     if (currentReading !== null) {
       readingsCache.push(currentReading);
       if (readingsCache.length > MAX_CACHED_VALUES) {
@@ -363,36 +363,25 @@ function updateChart() {
     yMarks += `<text x="${plotLeft - 6}" y="${y + 4}" text-anchor="end" fill="red">${tick}</text>`;
   }
 
-  function calcLabelSkip(totalLabels, maxLabels = 6) {
-    let nlabels = totalLabels;
-    let modulo = 1;
-    while (nlabels > maxLabels) {
-      nlabels = Math.ceil(totalLabels / modulo);
-      modulo++;
-    }
-    return modulo;
-  }
-
   const tempTicks = [];
   const tempTickMin = Math.floor(tempYMin);
   const tempTickMax = Math.ceil(tempYMax);
   for (let tick = tempTickMin; tick <= tempTickMax; tick++) {
     tempTicks.push(Math.round(tick * 100) / 100);
   }
-  const labelModulo = calcLabelSkip(6);
+  const labelsMax = 8;
+  const labelsInterval = Math.max(1, Math.ceil((tempTickMax - tempTickMin + 1) / labelsMax));
   let tempAxisMarks = '';
-  let iOffset = 0;
   for (let i = 0; i < tempTicks.length; i++) {
     const tick = tempTicks[i];
-    if ((i - iOffset) % labelModulo === 0 || i === tempTicks.length - 1) {
-      const yOffset = ((tick - tempYMin) / tempYRange) * plotHeight
-      if (plotBottom < yOffset || yOffset < plotTop) {
-        iOffset++;
-        continue;
-      }
-      const y = plotBottom - yOffset;
-      tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" fill="orange">${tick.toFixed(1)}°C</text>`;
+    if (i % labelsInterval !== 0 && i !== tempTicks.length - 1) {
+      continue;
     }
+    const y = plotBottom - ((tick - tempYMin) / tempYRange) * plotHeight;
+    if (y < plotTop || y > plotBottom) {
+      continue;
+    }
+    tempAxisMarks += `<text x="${plotRight + 6}" y="${y + 4}" text-anchor="start" fill="orange">${tick.toFixed(1)}°C</text>`;
   }
 
   const title = `<title>CO₂ and Temperature over the last ${chartHours} hour${chartHours > 1 ? 's' : ''}\nClick to change time frame.</title>`;

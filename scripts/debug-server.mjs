@@ -15,7 +15,7 @@ app.use(express.static(path.join(__dirname, '../wwwroot')));
  */
 function generateScd30Reading() {
   const co2 = Math.floor(Math.random() * 50) + 400; // 400-450 ppm
-  const temp = Math.random() * 2 + 20; // 20-22°C
+  const temp = Math.random() * 10 + 10; // 10-30°C
   const humidity = Math.random() * 20 + 40; // 40-60%
   return { co2, temp, humidity };
 }
