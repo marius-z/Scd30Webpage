@@ -10,33 +10,16 @@ const MAX_CACHED_VALUES = 24 * 60;
 const readingsCache = [];
 
 async function initialize(chartEl, tableEl, debugEl) {
-  const cachedReadings = await fetchCache(tableEl);
-  if (cachedReadings !== null) {
-    readingsCache.push(...cachedReadings.slice(-MAX_CACHED_VALUES));
-  }
-  tableEl.update(readingsCache, UPDATE_INTERVAL);
-  chartEl.update(readingsCache);
-
-  const debugData = await fetchDebug(debugEl);
-  if (debugData !== null) {
-    debugEl.update(debugData);
-  }
+  await initializeCache(chartEl, tableEl);
+  await updateDebug(debugEl);
 }
 
 async function update(chartEl, tableEl, debugEl) {
-  const data = await fetchCurrent(tableEl);
-  if (data !== null) {
-    tableEl.update(readingsCache, UPDATE_INTERVAL);
-    chartEl.update(readingsCache);
-  }
-
-  const debugData = await fetchDebug(debugEl);
-  if (debugData !== null) {
-    debugEl.update(debugData);
-  }
+  await updateData(chartEl, tableEl);
+  await updateDebug(debugEl);
 }
 
-async function fetchCache(tableEl) {
+async function initializeCache(chartEl, tableEl) {
   const abort = new AbortController();
   const timeoutId = setTimeout(() => abort.abort(), 20 * 1000);
 
@@ -48,8 +31,9 @@ async function fetchCache(tableEl) {
 
     const responseData = await response.arrayBuffer();
     const fetchedReadings = Scd30Data.decodeMany(responseData);
-    tableEl.setAlert('');
-    return fetchedReadings;
+    readingsCache.push(...fetchedReadings.slice(-MAX_CACHED_VALUES));
+    tableEl.update(readingsCache, UPDATE_INTERVAL);
+    chartEl.update(readingsCache);
   }
   catch (error) {
     tableEl.setAlert(error?.name === 'AbortError' ? 'Update timeout.' : 'Update failed: ' + error);
@@ -58,10 +42,9 @@ async function fetchCache(tableEl) {
   finally {
     clearTimeout(timeoutId);
   }
-  return null;
 }
 
-async function fetchCurrent(tableEl) {
+async function updateData(chartEl, tableEl) {
   const abort = new AbortController();
   const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
@@ -78,20 +61,20 @@ async function fetchCurrent(tableEl) {
       if (readingsCache.length > MAX_CACHED_VALUES) {
         readingsCache.shift();
       }
+      tableEl.update(readingsCache, UPDATE_INTERVAL);
+      chartEl.update(readingsCache);
     }
-    tableEl.setAlert('');
-    return currentReading;
   }
   catch (error) {
     tableEl.setAlert(error?.name === 'AbortError' ? 'Update timeout.' : 'Update failed: ' + error);
     console.error('Error fetching data:', error);
-    return null;
-  } finally {
+  }
+  finally {
     clearTimeout(timeoutId);
   }
 }
 
-async function fetchDebug(debugEl) {
+async function updateDebug(debugEl) {
   const abort = new AbortController();
   const timeoutId = setTimeout(() => abort.abort(), 10 * 1000);
 
@@ -102,14 +85,16 @@ async function fetchDebug(debugEl) {
     }
 
     const responseData = await response.arrayBuffer();
-    debugEl.setAlert('');
-    return DebugData.decodeOne(responseData);
+    const debugData = DebugData.decodeOne(responseData);
+    if (debugData !== null) {
+      debugEl.update(debugData);
+    }
   }
   catch (error) {
     debugEl.setAlert(error?.name === 'AbortError' ? 'Debug update timeout.' : 'Failed to fetch debug data.');
     console.error('Error fetching debug data:', error);
-    return null;
-  } finally {
+  }
+  finally {
     clearTimeout(timeoutId);
   }
 }
