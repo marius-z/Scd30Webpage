@@ -1,5 +1,5 @@
 {
-  "name": "scd30webpage-asset-generator",
+  "name": "scd30web-asset-generator",
   "private": true,
   "scripts": {
     "generate-assets": "node ./scripts/generate-assets.mjs",
