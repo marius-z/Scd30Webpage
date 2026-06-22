@@ -6,6 +6,7 @@ export class Scd30Debug extends HTMLElement {
   #lastUpdated = null;
 
   connectedCallback() {
+    this.classList.add('scd30');
     this.innerHTML = `<h3>Debug</h3>
 <table><tbody>
 <tr><td>Signal strength</td><td></td></tr>

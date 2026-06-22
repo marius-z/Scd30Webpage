@@ -56,28 +56,38 @@ body {
   }
 }
 
-body> :not(#chart) {
+.scd30.card {
+  flex: 1 1 fit-content;
+  padding: var(--padding);
+  border: 1px solid var(--border);
+  border-radius: var(--padding);
+  background: var(--surface);
+  box-sizing: border-box;
+  box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);
+}
+
+.scd30:not(#chart) {
   width: min(100%, 27.5rem);
 }
 
-table {
+.scd30 table {
   width: 100%;
 }
 
-tr:not(:first-child) {
+.scd30 table tr:not(:first-child) {
   border-top: 1px solid var(--border);
 }
 
-td {
+.scd30 table td {
   padding: var(--padding) calc(2 * var(--padding));
   background: var(--surface-2);
 }
 
-td:nth-child(2) {
+.scd30 table td:nth-child(2) {
   text-align: right;
 }
 
-#api textarea {
+.scd30 textarea {
   width: 100%;
   padding: var(--padding);
   border: 1px solid var(--border);
@@ -89,34 +99,17 @@ td:nth-child(2) {
   resize: none;
 }
 
-.card {
-  flex: 1 1 fit-content;
-  padding: var(--padding);
-  border: 1px solid var(--border);
-  border-radius: var(--padding);
-  background: var(--surface);
-  box-sizing: border-box;
-  box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);
-}
-
-#chart svg {
+.scd30 svg {
   color: var(--chart-line);
   width: 100%;
   height: auto;
   min-height: 10rem;
 }
 
-#warnings {
-  flex-basis: 100%;
-  font-weight: 600;
-  color: #E44;
-  white-space: pre-wrap;
-}
-
-.color-red {
+.scd30 .color-red {
   color: var(--color-red);
 }
 
-.color-green {
+.scd30 .color-green {
   color: var(--color-green);
 }

@@ -2,6 +2,7 @@ export class Scd30Api extends HTMLElement {
   static TAG = 'scd30-api';
 
   connectedCallback() {
+    this.classList.add('scd30');
     this.innerHTML = `<h3>API</h3>
 <table>
     <tbody>

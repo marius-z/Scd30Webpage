@@ -4,6 +4,7 @@ export class Scd30Table extends HTMLElement {
   static TAG = 'scd30-table';
 
   connectedCallback() {
+    this.classList.add('scd30');
     this.innerHTML = `<h3>SCD30</h3>
 <table><tbody>
 <tr><td>CO2</td><td></td></tr>
