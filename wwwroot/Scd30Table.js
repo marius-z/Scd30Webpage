@@ -1,18 +1,8 @@
-function formatAlertMessage(message) {
-  if (!message) { return ''; }
-  const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
-  return `[${timestamp}] ${message}`;
-}
-
-function formatWithUnit(value, unit) {
-  return typeof value === 'string'
-    ? `${value} ${unit}`
-    : Number.isFinite(value)
-      ? `${value} ${unit}`
-      : `N/A ${unit}`;
-}
+import { formatAlertMessage, formatWithUnit } from './utils.js';
 
 export class Scd30Table extends HTMLElement {
+  static TAG = 'scd30-table';
+
   connectedCallback() {
     this.innerHTML = `<h3>SCD30</h3>
 <table><tbody>
@@ -83,4 +73,4 @@ export class Scd30Table extends HTMLElement {
   }
 }
 
-customElements.define('scd30-table', Scd30Table);
+customElements.define(Scd30Table.TAG, Scd30Table);

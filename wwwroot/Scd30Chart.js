@@ -1,4 +1,6 @@
 export class Scd30Chart extends HTMLElement {
+  static TAG = 'scd30-chart';
+
   #chartHours = 12;
   #lastReadings = null;
 
@@ -171,4 +173,4 @@ export class Scd30Chart extends HTMLElement {
   }
 }
 
-customElements.define('scd30-chart', Scd30Chart);
+customElements.define(Scd30Chart.TAG, Scd30Chart);

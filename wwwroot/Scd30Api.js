@@ -1,4 +1,6 @@
 export class Scd30Api extends HTMLElement {
+  static TAG = 'scd30-api';
+
   connectedCallback() {
     this.innerHTML = `<h3>API</h3>
 <table>
@@ -36,4 +38,4 @@ export class Scd30Api extends HTMLElement {
   }
 }
 
-customElements.define('scd30-api', Scd30Api);
+customElements.define(Scd30Api.TAG, Scd30Api);

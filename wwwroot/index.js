@@ -1,17 +1,27 @@
 import { Scd30Data } from '/Scd30Data.js';
 import { DebugData } from '/DebugData.js';
-import './Scd30Chart.js';
-import './Scd30Table.js';
-import './Scd30Debug.js';
-import './Scd30Api.js';
+import { Scd30Chart} from  './Scd30Chart.js';
+import { Scd30Table } from './Scd30Table.js';
+import { Scd30Debug } from './Scd30Debug.js';
+import { Scd30Api } from './Scd30Api.js';
 
 const UPDATE_INTERVAL = 60 * 1000;
 const MAX_CACHED_VALUES = 24 * 60;
 const readingsCache = [];
 
-async function initialize(chartEl, tableEl, debugEl) {
+async function initialize() {
+  const chartEl = document.querySelector(Scd30Chart.TAG);
+  const tableEl = document.querySelector(Scd30Table.TAG);
+  const debugEl = document.querySelector(Scd30Debug.TAG);
+
   await initializeCache(chartEl, tableEl);
   await updateDebug(debugEl);
+
+  async function scheduleUpdate() {
+    await update(chartEl, tableEl, debugEl);
+    setTimeout(scheduleUpdate, UPDATE_INTERVAL);
+  }
+  setTimeout(scheduleUpdate, UPDATE_INTERVAL);
 }
 
 async function update(chartEl, tableEl, debugEl) {
@@ -99,14 +109,4 @@ async function updateDebug(debugEl) {
   }
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
-  const chartEl = document.querySelector('scd30-chart');
-  const tableEl = document.querySelector('scd30-table');
-  const debugEl = document.querySelector('scd30-debug');
-  await initialize(chartEl, tableEl, debugEl);
-  async function scheduleUpdate() {
-    await update(chartEl, tableEl, debugEl);
-    setTimeout(scheduleUpdate, UPDATE_INTERVAL);
-  }
-  setTimeout(scheduleUpdate, UPDATE_INTERVAL);
-});
+document.addEventListener('DOMContentLoaded', async () => await initialize());

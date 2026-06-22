@@ -1,18 +1,8 @@
-function formatAlertMessage(message) {
-  if (!message) { return ''; }
-  const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
-  return `[${timestamp}] ${message}`;
-}
-
-function formatWithUnit(value, unit) {
-  return typeof value === 'string'
-    ? `${value} ${unit}`
-    : Number.isFinite(value)
-      ? `${value} ${unit}`
-      : `N/A ${unit}`;
-}
+import { formatAlertMessage, formatWithUnit } from './utils.js';
 
 export class Scd30Debug extends HTMLElement {
+  static TAG = 'scd30-debug';
+
   #lastUpdated = null;
 
   connectedCallback() {
@@ -62,4 +52,4 @@ export class Scd30Debug extends HTMLElement {
   }
 }
 
-customElements.define('scd30-debug', Scd30Debug);
+customElements.define(Scd30Debug.TAG, Scd30Debug);
