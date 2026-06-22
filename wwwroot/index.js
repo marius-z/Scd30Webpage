@@ -165,7 +165,6 @@ function updateDebug(response) {
 }
 
 function updateTable() {
-  const isDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');// td:not(:first-child)');
   const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
   const lastReading = hasReadings ? readingsCache[readingsCache.length - 1] : null;
