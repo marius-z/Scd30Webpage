@@ -8,14 +8,6 @@ let alertData = null;
 let alertDebug = null;
 let lastDebugDate = new Date();
 
-function formatAlertMessage(message) {
-  if (!message) {
-    return '';
-  }
-  const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
-  return `[${timestamp}] ${message}`;
-}
-
 function setAlertData(message) {
   alertData.textContent = formatAlertMessage(message);
 }
@@ -145,14 +137,6 @@ async function fetchDebug() {
   }
 }
 
-function withUnit(value, unit) {
-  return typeof value === 'string'
-    ? `${value} ${unit}`
-    : Number.isFinite(value)
-      ? `${value} ${unit}`
-      : 'N/A';
-}
-
 function updateDebug(response) {
   const cells = document.querySelectorAll('#debug tbody tr td:nth-child(2)');
   if (!cells || cells.length < 3) {
@@ -169,16 +153,13 @@ function updateDebug(response) {
     const hours = Math.floor((totalSeconds % 86400) / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const seconds = totalSeconds % 60;
-
-    if (days > 0) {
-      return `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-    }
-
-    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return days > 0
+      ? `${days}d ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+      : `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   }
 
-  cells[0].textContent = withUnit(response?.rssi, 'dBm');
-  cells[1].textContent = withUnit(response?.ram, 'B');
+  cells[0].textContent = formatWithUnit(response?.rssi, 'dBm');
+  cells[1].textContent = formatWithUnit(response?.ram, 'B');
   cells[2].textContent = formatUptime(response?.uptimeMs);
   cells[3].textContent = `${String(lastDebugDate.getHours()).padStart(2, '0')}:${String(lastDebugDate.getMinutes()).padStart(2, '0')}:${String(lastDebugDate.getSeconds()).padStart(2, '0')}`;
 }
@@ -199,36 +180,37 @@ function updateTable() {
     }
 
     const previous = readingsCache[readingsCache.length - 1 - offset]?.co2;
-    if (!Number.isFinite(previous)) {
-      return null;
-    }
-
-    return Math.round(lastReading.co2 - previous);
+    return !Number.isFinite(previous)
+      ? null
+      : Math.round(lastReading.co2 - previous);
   }
 
   function formatCo2Delta(cell, delta, unit = '') {
     if (!Number.isFinite(delta)) {
       cell.style.color = 'inherit';
+      cell.classList.remove("color-red", "color-green");
       cell.textContent = 'N/A';
     }
     else if (delta > 0) {
-      cell.style.color = isDarkMode ? '#F11' : '#C00';
+      cell.classList.remove("color-green");
+      cell.classList.add("color-red");
       cell.textContent = `+${delta} ${unit}`;
     } else if (delta < 0) {
-      cell.style.color = isDarkMode ? '#8E8' : '#080';
+      cell.classList.remove("color-red");
+      cell.classList.add("color-green");
       cell.textContent = `${delta} ${unit}`;
     } else {
-      cell.style.color = 'inherit';
+      cell.classList.remove("color-red", "color-green");
       cell.textContent = `0 ${unit}`;
     }
   }
 
-  cells[0].textContent = withUnit(lastReading?.co2, 'ppm');
+  cells[0].textContent = formatWithUnit(lastReading?.co2, 'ppm');
   formatCo2Delta(cells[1], getCo2Delta(oneMinuteOffset), 'ppm');
   formatCo2Delta(cells[2], getCo2Delta(tenMinuteOffset), 'ppm');
   formatCo2Delta(cells[3], getCo2Delta(oneHourOffset), 'ppm');
-  cells[4].textContent = withUnit(lastReading?.temp?.toFixed(1), '°C');
-  cells[5].textContent = withUnit(lastReading?.hum?.toFixed(1), '%');
+  cells[4].textContent = formatWithUnit(lastReading?.temp?.toFixed(1), '°C');
+  cells[5].textContent = formatWithUnit(lastReading?.hum?.toFixed(1), '%');
 }
 
 let chartHours = 12;
@@ -328,12 +310,13 @@ function updateChart() {
     { to: Infinity, color: '#A22' }
   ];
 
-  const styleRules = [];
-  styleRules.push(`.co2-series { stroke: ${co2Color}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`);
-  styleRules.push(`.temp-series { stroke: ${tempColor}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`);
-  styleRules.push(`.co2-label { fill: ${co2Color}; }`);
-  styleRules.push(`.temp-label { fill: ${tempColor}; }`);
-
+  const styles = [
+    `.co2-series { stroke: ${co2Color}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`,
+    `.temp-series { stroke: ${tempColor}; stroke-width: 2; stroke-opacity: 0.85; fill: none; }`,
+    `.co2-label { fill: ${co2Color}; }`,
+    `.temp-label { fill: ${tempColor}; }`
+  ];
+  
   let ppmBands = '';
   let bandStart = co2Min;
   for (const band of ppmColors) {
@@ -350,14 +333,12 @@ function updateChart() {
     }
   }
 
-  const rangeThresholdTicks = ppmColors
+  const co2Thresholds = ppmColors
     .map((entry) => entry.to)
     .filter((value) => Number.isFinite(value) && value > co2Min && value < co2Max);
-
-  const co2Ticks = [co2Min, ...rangeThresholdTicks, co2Max]
+  const co2Ticks = [co2Min, ...co2Thresholds, co2Max]
     .filter((value, index, allValues) => allValues.indexOf(value) === index)
     .sort((a, b) => a - b);
-
   let co2AxisLabels = '';
   for (const tick of co2Ticks) {
     const y = plotBottom - ((tick - co2Min) / co2Range) * plotHeight;
@@ -386,7 +367,7 @@ function updateChart() {
   }
 
   const title = `<title>CO₂ and Temperature over the last ${chartHours} hour${chartHours > 1 ? 's' : ''}\nClick to change time frame.</title>`;
-  const defs = `<defs><style>${styleRules.join('\n')}</style></defs>`;
+  const defs = `<defs><style>${styles.join('\n')}</style></defs>`;
   const bottomAxis = `<line x1="${plotLeft}" y1="${axisY}" x2="${plotRight}" y2="${axisY}" stroke="currentColor" stroke-opacity="0.6" />`;
   const leftAxis = `<line x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
   const rightAxis = `<line x1="${plotRight}" y1="${plotTop}" x2="${plotRight}" y2="${plotBottom}" stroke="currentColor" stroke-opacity="0.4" />`;
@@ -394,6 +375,20 @@ function updateChart() {
   const tempSeries = tempPoints.length > 0 ? `<polyline class="temp-series" points="${tempPoints}" />` : '';
 
   chart.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">${title}${defs}${ppmBands}${timeAxis}${co2AxisLabels}${tempAxisLabels}${bottomAxis}${leftAxis}${rightAxis}${tempSeries}${co2Series}</svg>`;
+}
+
+function formatAlertMessage(message) {
+  if (!message) { return ''; }
+  const timestamp = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  return `[${timestamp}] ${message}`;
+}
+
+function formatWithUnit(value, unit) {
+  return typeof value === 'string'
+    ? `${value} ${unit}`
+    : Number.isFinite(value)
+      ? `${value} ${unit}`
+      : `N/A ${unit}`;
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
