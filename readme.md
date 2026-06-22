@@ -49,30 +49,31 @@ Regenerating the `wwwroot` assets requires:
 5. Navigate to `http://<arduino_ip>/` in a browser.
 
 
-## Web Assets Handling
+## Web assets handling
 The Nano 33 IoT's hardware is limited and cannot perform runtime gzip compression.
+Web assets from `wwwroot` are used to generate `include/wwwroot.generated.h`.
 
-- Requires Node.js and npm installed.
-- Uses `esbuild`, `clean-css`, and `html-minifier-terser` for minification.
-- Minifies and gzips assets from `wwwroot/`.
-- Generates `include/wwwroot.generated.h` from the compressed assets:
-  ```cpp
-  struct WebAsset {
-    const __FlashStringHelper* header;
-    const uint16_t length;
-    const uint8_t* content;
-  };
-  ```
+| Asset | symbol | handling | gzipped |
+|--------------|-----------|-----------------------------------|--------|
+| index.html | `index_html` | minified (html-minifier-terser) | ✅ |
+| index.js | `index_js` | bundled and minified (esbuild) | ✅ |
+| index.css | `index_css` | minified (clean-css) | ✅ |
+| favicon.ico | `favicon_ico` | - | ✅ |
+
 
 ### Regenerate assets
-- Install npm dependencies once:
-  ```bash
-  npm install
-  ```
-- Regenerate assets with:
-  ```bash
-  npm run generate-assets
-  ```
+- Requires Node.js and npm installed.
+- Uses `esbuild`, `clean-css`, and `html-minifier-terser` for minification.
+- Gzips assets.
+- Usage:
+  - Install npm dependencies once:
+    ```bash
+    npm install
+    ```
+  - Regenerate assets with:
+    ```bash
+    npm run generate-assets
+    ```
 
 ## Project Structure
 | Directory | Description |
@@ -83,7 +84,7 @@ The Nano 33 IoT's hardware is limited and cannot perform runtime gzip compressio
 | `include/` | C++ and asset headers (generated) |
 
 ## Issues
-- JSON cache endpoint is slow and often returns corrupt JSON.
+- JSON cache endpoint is slow some times and rarely returns corrupt JSON.
 
 ## Future
 - Add WiFi AccessPoint mode
