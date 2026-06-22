@@ -98,6 +98,7 @@ void setupWifi() {
     DBG_PRINT(F("WiFi connecting to SSID: "));
     DBG_PRINT(WIFI_SSID);
     wifiStatus = WiFi.begin(WIFI_SSID, WIFI_PASS); //init connection
+    // wifiStatus = WiFi.beginAP("CO2", "", 12);
 
     for (int i = 0; i < 50; i++) { //wait for connection
       if (wifiStatus == WL_CONNECTED) {
