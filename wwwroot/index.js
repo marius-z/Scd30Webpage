@@ -55,19 +55,11 @@ async function fetchCache() {
 
     const responseData = await response.arrayBuffer();
     const fetchedReadings = Scd30Data.decodeMany(responseData);
+    setAlertData('');
     return fetchedReadings;
   }
   catch (error) {
-    if (error) {
-      if (error.name === 'AbortError') {
-        setAlertData('Update timeout.');
-      }
-      else {
-        setAlertData('Update failed: ' + error);
-      }
-    } else {
-      setAlertData('Update failed.');
-    }
+    setAlertData(error?.name === 'AbortError' ? 'Update timeout.' : 'Update failed: ' + error);
     console.error('Error fetching data:', error);
   }
   finally {
@@ -94,19 +86,11 @@ async function fetchCurrent() {
         readingsCache.shift();
       }
     }
+    setAlertData('');
     return currentReading;
   }
   catch (error) {
-    if (error) {
-      if (error.name === 'AbortError') {
-        setAlertData('Update timeout.');
-      }
-      else {
-        setAlertData('Update failed: ' + error);
-      }
-    } else {
-      setAlertData('Update failed.');
-    }
+    setAlertData(error?.name === 'AbortError' ? 'Update timeout.' : 'Update failed: ' + error);
     console.error('Error fetching data:', error);
     return null;
   } finally {
@@ -126,10 +110,11 @@ async function fetchDebug() {
 
     const responseData = await response.arrayBuffer();
     lastDebugDate = new Date(Date.now());
+    setAlertDebug('');
     return DebugData.decodeOne(responseData);
   }
   catch (error) {
-    setAlertDebug('Failed to fetch debug data.');
+    setAlertDebug(error?.name === 'AbortError' ? 'Debug update timeout.' : 'Failed to fetch debug data.');
     console.error('Error fetching debug data:', error);
     return null;
   } finally {
@@ -139,7 +124,7 @@ async function fetchDebug() {
 
 function updateDebug(response) {
   const cells = document.querySelectorAll('#debug tbody tr td:nth-child(2)');
-  if (!cells || cells.length < 3) {
+  if (!cells || cells.length < 4) {
     return;
   }
 
@@ -165,7 +150,10 @@ function updateDebug(response) {
 }
 
 function updateTable() {
-  const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');// td:not(:first-child)');
+  const cells = document.querySelectorAll('#table tbody tr td:nth-child(2)');
+  if (!cells || cells.length < 6) {
+    return;
+  }
   const hasReadings = Array.isArray(readingsCache) && readingsCache.length > 0;
   const lastReading = hasReadings ? readingsCache[readingsCache.length - 1] : null;
 
@@ -394,5 +382,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   alertData = document.getElementById('alert-data');
   alertDebug = document.getElementById('alert-debug');
   await initialize();
-  setInterval(update, UPDATE_INTERVAL);
+  async function scheduleUpdate() {
+    await update();
+    setTimeout(scheduleUpdate, UPDATE_INTERVAL);
+  }
+  setTimeout(scheduleUpdate, UPDATE_INTERVAL);
 });
