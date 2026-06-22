@@ -29,6 +29,14 @@ A web server provides access to those readings via a web page and a web API.
   - `arduino-libraries/WiFiNINA@^2.0.1` (Nano 33 IoT WiFi)
   - `sparkfun/SparkFun SCD30 Arduino Library@^1.0.20` (SCD30)
 
+## Project Structure
+| Directory | Description |
+|-----------|-------------|
+| `Scd30Web.ino` | Firmware source |
+| `scripts/` | npm scripts (generate-assets & debug-server) |
+| `wwwroot/` | Web assets |
+| `include/` | C++ and generated asset headers |
+
 ## Getting Started
 
 1. Clone this repository.
@@ -69,14 +77,6 @@ This `wwwroot.generated.h` is used to store the Web assets in the Arduinos flash
 The Nano 33 IoT's hardware is limited
 - unable to perform runtime gzip compression
 - data takes up a large potion of available RAM
-
-## Project Structure
-| Directory | Description |
-|-----------|-------------|
-| `Scd30Web.ino` | Firmware source |
-| `scripts/` | npm scripts (generate-assets & debug-server) |
-| `wwwroot/` | Asset source |
-| `include/` | C++ and asset headers (generated) |
 
 ## Issues
 - JSON cache endpoint is slow some times and rarely returns corrupt JSON.
