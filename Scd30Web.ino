@@ -276,6 +276,12 @@ void loopWebServer() {
             sendBinaryCurrentHumidity(client);
           } else if (strcmp(path, "/debug") == 0 || strcmp(path, "/debug/") == 0) {
             sendBinaryDebug(client);
+          } else if (strcmp(path, "/scd30_interval") == 0 || strcmp(path, "/scd30_interval/") == 0) {
+            writeBinaryHeader(client);
+            client.write(reinterpret_cast<const uint8_t*>(&SCD30_INTERVAL), sizeof(SCD30_INTERVAL));
+          } else if (strcmp(path, "/cache_size") == 0 || strcmp(path, "/cache_size/") == 0) {
+            writeBinaryHeader(client);
+            client.write(reinterpret_cast<const uint8_t*>(&READING_CACHE_SIZE), sizeof(READING_CACHE_SIZE));
           } else {
             sendHttpResponse(client, "HTTP/1.1 404 Not Found", "text/plain", "Not found");
           }
