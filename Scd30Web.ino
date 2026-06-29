@@ -297,13 +297,13 @@ void loopWebServer() {
 /// Json
 
 void writeJsonHeader(WiFiClient& client) {
-  constexpr const char PROGMEM header[] = R"(HTTP/1.1 200 OK
-Content-Type: application/json
-Connection: close
+  constexpr const char PROGMEM header[] =
+    "HTTP/1.1 200 OK\r\n"
+    "Content-Type: application/json\r\n"
+    "Connection: close\r\n"
+    "\r\n";
 
-)";
-  constexpr size_t headerLen = sizeof(header) - 1;
-  client.write(reinterpret_cast<const uint8_t*>(header), headerLen);
+  client.write(reinterpret_cast<const uint8_t*>(header), sizeof(header) - 1);
 }
 
 void sendJsonCache(WiFiClient& client) {
@@ -344,23 +344,27 @@ void sendJsonCache(WiFiClient& client) {
   if (bufferOffset > 0) {
     client.write(reinterpret_cast<const uint8_t*>(buffer), bufferOffset);
   }
+  client.write('\r');
+  client.write('\n');
 }
 
 void sendJsonCurrent(WiFiClient& client) {
   writeJsonHeader(client);
   _lastReading.WriteJson(client);
+  client.write('\r');
+  client.write('\n');
 }
 
 /// Binary
 
 void writeBinaryHeader(WiFiClient& client) {
-  constexpr const char PROGMEM header[] = R"(HTTP/1.1 200 OK
-Content-Type: application/octet-stream
-Connection: close
+  constexpr const char PROGMEM header[] =
+    "HTTP/1.1 200 OK\r\n"
+    "Content-Type: application/octet-stream\r\n"
+    "Connection: close\r\n"
+    "\r\n";
 
-)";
-  constexpr size_t headerLen = sizeof(header) - 1;
-  client.write(reinterpret_cast<const uint8_t*>(header), headerLen);
+  client.write(reinterpret_cast<const uint8_t*>(header), sizeof(header) - 1);
 }
 
 void sendBinaryDebug(WiFiClient& client) {

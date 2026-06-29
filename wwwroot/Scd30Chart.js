@@ -6,6 +6,8 @@ export class Scd30Chart extends HTMLElement {
 
   connectedCallback() {
     this.classList.add('scd30');
+    this.style.width = '100%';
+    this.style.height = 'auto';
     this.addEventListener('click', () => {
       if (this.#chartHours === 24) {
         this.#chartHours = 12;
