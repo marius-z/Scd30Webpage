@@ -1,108 +1,115 @@
 :root {
-    --bg: #BBB;
-    --text: #222;
-    --surface: #BBB;
-    --surface-2: #AAA;
-    --border: #999;
-    --chart-line: #222;
+  --bg: #BBB;
+  --text: #222;
+  --surface: #BBB;
+  --surface-2: #AAA;
+  --border: #999;
+  --chart-line: #222;
+  --color-red: #C00;
+  --color-green: #080;
 
-    --padding: 0.5rem;
+  --padding: 0.5rem;
 }
 
 @media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #111;
-        --text: #EEE;
-        --surface: #222;
-        --surface-2: #444;
-        --border: #333;
-        --chart-line: #8EF;
-    }
-    :link {
-        color: #6CF;
-    }
-    :visited {
-        color: #C6F;
-    }
+  :root {
+    --bg: #111;
+    --text: #EEE;
+    --surface: #222;
+    --surface-2: #444;
+    --border: #333;
+    --chart-line: #8EF;
+    --color-red: #F11;
+    --color-green: #8E8;
+  }
+
+  :link {
+    color: #6CF;
+  }
+
+  :visited {
+    color: #C6F;
+  }
 }
 
 @media (resolution > 2dppx) or ((width < 30rem) or (height < 30rem)) {
-    :root {
-        --padding: 0.25rem;
-    }
+  :root {
+    --padding: 0.2rem;
+  }
 }
 
 body {
-    font-family: Arial, sans-serif;
-    color: var(--text);
-    background: var(--bg);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    margin: var(--padding);
-    gap: var(--padding);
+  font-family: Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin: var(--padding);
+  gap: var(--padding);
 }
 
 @media (max-width: 42rem) {
-    body {
-        margin: calc(var(--padding) / 2);
-        gap: calc(var(--padding) / 2);
-    }
+  body {
+    margin: calc(var(--padding) / 2);
+    gap: calc(var(--padding) / 2);
+  }
 }
 
-body > :not(#chart) {
-    width: min(100%, 27.5rem);
+.scd30.card {
+  flex: 1 1 fit-content;
+  padding: var(--padding);
+  border: 1px solid var(--border);
+  border-radius: var(--padding);
+  background: var(--surface);
+  box-sizing: border-box;
+  box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);
 }
 
-table {
-    width: 100%;
+.scd30:not(#chart) {
+  width: min(100%, 27.5rem);
 }
 
-tr:not(:first-child) {
-    border-top: 1px solid var(--border);
+.scd30 table {
+  width: 100%;
 }
 
-td {
-    padding: var(--padding) calc(2 * var(--padding));
-    background: var(--surface-2);
+.scd30 table tr:not(:first-child) {
+  border-top: 1px solid var(--border);
 }
 
-td:nth-child(2) {
-    text-align: right;
+.scd30 table td {
+  padding: var(--padding) calc(2 * var(--padding));
+  background: var(--surface-2);
 }
 
-#api textarea {
-    width: 100%;
-    padding: var(--padding);
-    border: 1px solid var(--border);
-    border-radius: var(--padding);
-    box-sizing: border-box;
-    background: var(--surface-2);
-    color: var(--text);
-    font-family: monospace;
-    resize: none;
+.scd30 table td:nth-child(2) {
+  text-align: right;
 }
 
-.card {
-    flex: 1 1 fit-content;
-    padding: var(--padding);
-    border: 1px solid var(--border);
-    border-radius: var(--padding);
-    background: var(--surface);
-    box-sizing: border-box;
-    box-shadow: 0 calc(var(--padding) / 2) calc(var(--padding) / 3) rgba(0, 0, 0, 0.08);
+.scd30 textarea {
+  width: 100%;
+  padding: var(--padding);
+  border: 1px solid var(--border);
+  border-radius: var(--padding);
+  box-sizing: border-box;
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: monospace;
+  resize: none;
 }
 
-#chart svg {
-    color: var(--chart-line);
-    width: 100%;
-    height: auto;
-    min-height: 10rem;
+.scd30 svg {
+  color: var(--chart-line);
+  width: 100%;
+  height: auto;
+  min-height: 10rem;
 }
 
-#warnings {
-    flex-basis: 100%;
-    font-weight: 600;
-    color: #E44;
-    white-space: pre-wrap;
+.scd30 .color-red {
+  color: var(--color-red);
+}
+
+.scd30 .color-green {
+  color: var(--color-green);
 }

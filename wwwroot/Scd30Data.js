@@ -23,7 +23,7 @@ export class Scd30Data {
         return Scd30Data._decode(view, 0);
     }
 
-    static decodeArray(buffer) {
+    static decodeMany(buffer) {
         const view = new DataView(buffer);
         const decoded = [];
 
