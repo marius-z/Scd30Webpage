@@ -4,7 +4,7 @@ This project runs on an Arduino Nano 33 IoT with a connected SCD30 CO₂ sensor.
 It continuously reads and caches CO₂, temperature, and humidity values from the SCD30 sensor.
 A web server provides access to those readings via a web page and a web API.
 
-![alt text](doc/example.png)
+![WebApp](doc/example.png)
 
 ## Features
 - 1-day cache with one reading every minute (≈ 14.4 KB)
@@ -45,10 +45,14 @@ A web server provides access to those readings via a web page and a web API.
 4. Upload the firmware.
 5. Navigate to `http://<arduino_ip>/` in a browser.
 
-
 ## Web assets
 The `generate-assets` script handles Web assets from  `wwwroot` and generates `include/wwwroot.generated.h`.
 This `wwwroot.generated.h` is used to store the Web assets in the Arduinos flash memory.
+
+### Reasons
+The Nano 33 IoT's hardware is limited
+- unable to perform runtime gzip compression
+- data takes up a large potion of available RAM
 
 ### Web asset handling
 | Asset | symbol | handling | gzipped |
@@ -58,8 +62,7 @@ This `wwwroot.generated.h` is used to store the Web assets in the Arduinos flash
 | index.css | `index_css` | minified (clean-css) | ✅ |
 | favicon.ico | `favicon_ico` | - | ✅ |
 
-
-### Web asset `generate-assets` script
+### Web asset generation (`generate-assets` script)
 - Requires [Node.js + npm](https://nodejs.org/)
 - Uses libraries `esbuild`, `clean-css`, and `html-minifier-terser` for minification.
 - Gzips assets.
@@ -73,14 +76,9 @@ This `wwwroot.generated.h` is used to store the Web assets in the Arduinos flash
     npm run generate-assets
     ```
 
-### Reasons
-The Nano 33 IoT's hardware is limited
-- unable to perform runtime gzip compression
-- data takes up a large potion of available RAM
-
 ## Issues
-- JSON cache endpoint is slow some times and rarely returns corrupt JSON.
+- JSON cache endpoint is slow and often returns corrupt JSON.
 
 ## Future
 - Add WiFi AccessPoint mode
-- Ability to change SCD30 interval.
+- Sync SCD30 interval between Arduino and WebApp to allow different update intervals/data timespan.
